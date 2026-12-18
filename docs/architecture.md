@@ -1,0 +1,78 @@
+# FieldLens architecture
+
+## Scope and boundaries
+
+FieldLens is a local notebook for one user and one CPU worker. Given one leaf, it should show its mask, offer a shape-based match when the evidence supports it and surface ambiguous inputs for human review. The model measures similarity to reference groups. A distance in the chosen features carries no calibrated probability of species identity.
+
+## Proposed design
+
+Use a small Python package, a command-line entry point and a `tests/` directory. Start with a mask module. Add feature extraction, classification and evaluation as the milestones need them. Read local inputs at the entry point and pass plain Python values to the core. A later web page can call the same functions as the CLI, and the evaluator can exercise the same prediction path as both interfaces.
+
+```text
+Drawn mask ----------------------+
+                                 +-> validate mask and check quality
+Local photo -> resize -> segment +           |
+                                             +-> needs review if unusable
+                                             |
+                                             v
+       features -> classifier -> review threshold -> result and reason
+
+Manifest -> split by plant and lighting -> fit on training
+         -> tune on validation -> evaluate on frozen test groups
+```
+
+Use `argparse` for a CLI, `csv` and `pathlib` for local files, `math` and `statistics` for the model, `unittest` for regression checks and `logging` for local diagnostics. Report invalid masks and unreadable files by reason code. Keep absolute paths, identifying labels, image metadata and payloads out of logs and exports. Raise a clear error for a malformed manifest or an invalid split. A later upload adapter can accept a bounded request on loopback and pass decoded inputs to the core. Store corrections separately from source annotations and export only an allowlist of review fields.
+
+## Data and privacy
+
+- **Silhouettes.** Begin with approximately 12 hand-drawn examples on a 16×16 or 32×32 grid. Include simple lobed and unlobed shapes, repeated views within plant IDs and a similar-looking unfamiliar shape. Use separate tests for missing, blank and malformed masks. Commit synthetic, shareable fixtures only at this stage.
+- **Photos.** Aim for 30 distinct plants per reference group across two settings. Count an individual plant once even with multiple photos. Label the reference groups `cassava` and `other_reference`. Reserve wholly unfamiliar types of plants for a separate challenge set. Capture a dominant leaf with space around the outline. Annotate a subset with manual reference masks and include hard cases in evaluation.
+- **Manifest.** Use a local CSV with `sample_id`, `plant_id`, `capture_session_id`, `label`, `lighting`, `setting`, `image_path` and `mask_path`. Paths are relative to a defined local data root. An empty mask path signals a missing annotation. An existing all-zero mask records an empty annotation. Validate IDs, allowed labels, path containment and matching dimensions. Record the provenance of reference masks.
+- **Privacy.** Keep source photos in `data/raw/` and local manifests, identifying metadata, predictions and corrections in `data/private/`. Remove location and other identifying metadata from photo copies before processing or sharing. Check public exports for identifying filenames and visible details. Use synthetic or explicitly shareable, metadata-stripped assets in demos.
+
+## Processing and modelling
+
+1. **Validate masks.** Require a non-empty rectangular grid with binary values and matching geometry for comparisons. Keep missing and all-background states distinct. A blank or missing input to the classifier triggers review before feature extraction.
+2. **Measure overlap.** IoU divides the number of foreground pixels shared by the candidate and reference by the number present in either. Exactly one blank mask gives zero when the other has foreground. Two blank masks have an empty union. Record unavailable IoU for a missing mask or empty union, with separate reasons. Invalid values or mismatched sizes are input errors.
+3. **Prepare photos.** Resize to a maximum side of 256 pixels while preserving aspect ratio. Compare colour thresholding and grayscale contour extraction on the same traced reference masks. Use a shared evaluation grid and nearest-neighbour resizing for binary labels. Start with border contact as a clipping flag and capture confirmed overlaps as a quality flag. Evaluate automatic overlap detection when enough examples are available.
+4. **Extract features.** Grid contour area is the total area enclosed by the foreground cell boundaries with holes subtracted. The foreground cell count gives that area. Divide by grid area to compare coverage across grid sizes. Count exposed cell edges for perimeter and use a scale-normalised form for shape comparison. Solidity divides the area by its convex hull area, which is the area of the smallest convex outline that encloses the shape. Use consistent geometry for both areas. Keep lobe count experimental until a repeatable rule can distinguish lobes from jagged mask edges.
+5. **Fit and compare.** For the area-only baseline, compute the average coverage of each class on training data and assign the new example to the class with the closest average. For the shape version, use training-only feature means and scales, omit constant features and compute each class’s mean feature vector. Then pick the closest class centroid by Euclidean distance. Scaling prevents a numerically larger feature from dominating just because of its units. The notebook can also show the nearest actual reference example from the chosen group.
+6. **Defer weak cases.** Use validation plants to pick a distance cutoff and record the trade-off between accepted cases and errors. Apply the frozen cutoff alongside the quality checks at test and inference time. Return a reason such as `missing_mask`, `empty_mask`, `clipped_leaf` or `distance_above_threshold`. A nearby unfamiliar shape can still pass the cutoff, so measure those false accepts separately.
+
+## Implemented mask metric
+
+`field_lens.masks.mask_iou(candidate, reference)` accepts aligned, rectangular grids of integer `0` or `1` values or booleans. `None` represents an absent grid. With two present grids, row and column counts must match. The metric checks shape and values before counting. It raises `ValueError` for malformed input, even if the other grid is absent, so an input error remains visible.
+
+| Mask pair | Score | Reason |
+| --- | --- | --- |
+| Foreground in either valid mask | Intersection divided by union | `None` |
+| Two all-zero grids | `None` | `empty_union` |
+| Candidate absent | `None` | `missing_candidate` |
+| Reference absent | `None` | `missing_reference` |
+| Both absent | `None` | `missing_both` |
+
+The implementation counts corresponding cells directly after validation. It takes time proportional to the number of cells and uses constant extra space beyond the input grids. The metric returns the same result for the same inputs and leaves any logging to the caller, which can attach dataset or sample context. A zero overlap score remains available for segmentation evaluation even when the prediction workflow should review an empty mask.
+
+## Split and evaluation
+
+The silhouette milestone will implement this contract before fitting a model.
+
+1. Assign a stable `plant_id` to each individual and a unique `sample_id` to each capture. Group near-duplicates, and keep shared capture sessions or nearly identical backgrounds together when feasible.
+2. Choose the held-out lighting condition before fitting or tuning. Assign any plant that appears in that condition entirely to test. For example, when shade is reserved and Plant A has both sun and shade captures, both captures go to test.
+3. Assign the remaining plants deterministically by ID to training, validation and, when there is enough support, additional test groups. Save the explicit plant-to-split assignments. Fit features and centroids on training plants, tune the review threshold on validation plants and replay the same frozen test assignments across versions.
+4. Check that no plant appears in multiple splits and that the held-out lighting condition appears only in test. Report distinct plant and sample counts by label and lighting. If the split leaves too few independent plants, describe the gap and collect more examples before interpreting scores.
+
+- **Unit checks.** Exercise normal, boundary and failure paths with known masks. Check partial overlap, identity, disjointness, symmetry, one blank, both blank, missing masks, mismatched dimensions and non-binary data. Check known feature values, deterministic ties, threshold boundaries and plant and lighting disjointness as those features land.
+- **Integration checks.** Run from a small manifest to a reproducible prediction and review record. Verify blank masks, unreadable files and malformed rows. For the notebook, check upload limits, the overlay, correction persistence and the CSV export.
+- **Segmentation.** Report mean mask IoU by lighting and list the numbers of scored pairs, undefined pairs and missing annotations. A failed empty segmentation against a positive annotation contributes zero.
+- **Classification.** On test plants with known reference-group labels, report macro F1 overall and by lighting. Macro F1 averages each class’s F1 equally. Count reviews as misses for their true class. Report coverage, the fraction of cases accepted, and a confusion table with a review column. Disclose strata that lack support for a class.
+- **Unfamiliar plants.** Report the count and fraction accepted as cassava out of all challenge inputs. Include the number of valid masks, quality failures and reviews so the denominator is interpretable. Show representative false accepts and false reviews with ground truth and review scores.
+- **Comparison.** Use the same test plants across versions. Compare area alone with the full shape set. Report plant and image counts by lighting. Measure local runtime and memory alongside the input sizes and interpreter version.
+
+## Stack, resources and limitations
+
+The core uses the Python standard library. Develop with the existing Python 3.12 virtual environment and replay the starter on installed Python 3.14. OpenCV is a candidate for JPEG and PNG decoding and contour extraction if it is already available locally when the photo milestone starts. Pillow is an alternative for decoding and resizing, with segmentation still to implement. scikit-learn is optional for a random forest. Use the CLI first and add a plain local web page once the prediction pipeline is ready for manual review.
+
+The machine has 8 GiB of installed RAM and exposes four logical processors. Design for Windows 10 compatibility and one CPU worker. Process one small image at a time and keep compact features and metadata in memory. A 256×256 RGB image takes 192 KiB of packed pixel data, and a one-byte-per-pixel mask adds 64 KiB. Python objects, image decoding and intermediate buffers have additional costs. Pipeline runtime and memory use are pending measurement. This phase requires no additional spending or downloads.
+
+Lighting, backgrounds, clipping, occlusion and segmentation mistakes can distort downstream features. Mask coverage changes with camera framing, so the area-only baseline can also pick up systematic differences in camera distance. Similar shapes can produce a strong match for an unfamiliar species. A small dataset can make results unstable, and repeated photos of the same plant can exaggerate apparent generalisation. Compare simple baselines, hold out whole plants and inspect failures before increasing model complexity.
