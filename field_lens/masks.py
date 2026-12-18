@@ -26,10 +26,10 @@ def mask_iou(candidate: Mask | None, reference: Mask | None) -> MaskIoUResult:
     geometry raises ValueError, even when the other mask is missing.
     """
     candidate_shape = (
-        _validated_shape(candidate, "candidate") if candidate is not None else None
+        validated_shape(candidate, "candidate") if candidate is not None else None
     )
     reference_shape = (
-        _validated_shape(reference, "reference") if reference is not None else None
+        validated_shape(reference, "reference") if reference is not None else None
     )
 
     if candidate is None:
@@ -55,7 +55,7 @@ def mask_iou(candidate: Mask | None, reference: Mask | None) -> MaskIoUResult:
     return MaskIoUResult(intersection / union)
 
 
-def _validated_shape(mask: Mask, name: str) -> tuple[int, int]:
+def validated_shape(mask: Mask, name: str) -> tuple[int, int]:
     if (
         not isinstance(mask, Sequence)
         or isinstance(mask, (str, bytes, bytearray))
