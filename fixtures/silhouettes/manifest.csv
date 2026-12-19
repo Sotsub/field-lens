@@ -1,0 +1,13 @@
+sample_id,plant_id,capture_session_id,label,lighting,setting,image_path,mask_path,split
+s01,c1,session-s01,cassava,sun,synthetic,,masks/s01.txt,train
+s02,c2,session-s02,cassava,sun,synthetic,,masks/s02.txt,train
+s03,o1,session-s03,other_reference,sun,synthetic,,masks/s03.txt,train
+s04,o2,session-s04,other_reference,sun,synthetic,,masks/s04.txt,train
+s05,c3,session-s05,cassava,sun,synthetic,,masks/s05.txt,validation
+s06,o3,session-s06,other_reference,sun,synthetic,,masks/s06.txt,validation
+s07,o4,session-s07,other_reference,sun,synthetic,,masks/s07.txt,validation
+s08,c4,session-s08,cassava,sun,synthetic,,masks/s08.txt,test
+s09,c4,session-s09,cassava,shade,synthetic,,masks/s09.txt,test
+s10,o5,session-s10,other_reference,sun,synthetic,,masks/s10.txt,test
+s11,o5,session-s11,other_reference,shade,synthetic,,masks/s11.txt,test
+s12,u1,session-s12,unfamiliar,shade,synthetic,,masks/s12.txt,test

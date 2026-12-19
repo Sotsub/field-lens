@@ -44,9 +44,43 @@ The acceptance cases were a pair of grids sharing two of four foreground positio
 
 The import error was resolved by adding the package and metric module. Tests then confirmed both acceptance cases, identity, symmetry, disjointness, blank masks, missing candidates and invalid grids. Validation failures report the relevant mask and, for bad cells, a one-based row and column. The 256×256 run verified correctness at the planned photo grid size. Photo decoding time, full pipeline memory use and recognition accuracy remain future measurements.
 
+## Milestone 2 — Synthetic silhouettes
+
+All labels and lighting tags describe hand-drawn fixtures. There are 12 masks of 16×16 cells from ten fictional plants. Shade designates a held-out capture group. The drawings simulate outline changes and do not simulate camera optics or measure robustness to actual lighting.
+
+| Frozen split | Samples / plants | Synthetic support |
+| --- | --- | --- |
+| Train | 4 / 4 | Sun, two plants per reference class |
+| Validation | 3 / 3 | Sun, one cassava and two other-reference plants |
+| Test | 5 / 3 | One cassava and one other-reference plant each drawn in sun and shade, plus one unfamiliar plant in shade |
+
+### Observed comparison
+
+| Rule | Validation cutoff | Validation correct / wrong / review | Known test correct / accepted / total | Known macro F1, sun / shade | Unfamiliar accepted as cassava |
+| --- | ---: | --- | --- | --- | --- |
+| Area only | 0.078811 | 1 / 0 / 2 | 2 / 4 / 4 | 0.333 / 0.333 | 0 / 1 |
+| Area, perimeter and solidity | 1.077119 | 3 / 0 / 0 | 4 / 4 / 4 | 1.000 / 1.000 | 1 / 1 |
+
+Distances are in each model’s standardized feature space. Cutoffs in the table are rounded for display. Macro F1 averages the two class F1 scores equally. For each class, F1 is twice its correct accepts divided by its true sample count plus the number predicted in that class. A reviewed reference drawing remains in the true count. Coverage counts all accepted reference samples. The unfamiliar drawing is reported separately.
+
+| True group | Area predictions (cassava / other / review) | Shape predictions (cassava / other / review) |
+| --- | --- | --- |
+| Cassava | 0 / 2 / 0 | 2 / 0 / 0 |
+| Other reference | 0 / 2 / 0 | 0 / 2 / 0 |
+| Unfamiliar challenge | 0 / 1 / 0 | 1 / 0 / 0 |
+
+The area rule assigned both views of cassava plant `c4` to the other-reference group. Shape recovered those views but also accepted unfamiliar drawing `s12` as cassava at distance 0.808214. The held-out cassava drawing `s08` received the same distance to the displayed precision. With only two held-out reference plants, the perfect shape score gives little information about generalisation.
+
+### Commands and verification
+
+- `py -S -B -m unittest -q` passed the original 16 tests before development. The first focused silhouette test failed to import the new module before implementation.
+- A Windows temporary-directory permission error interrupted the first full test run. The manifest tests now use a temporary CSV in the project folder and clean it up. The empty directory from the failed run was removed.
+- `py -S -B -m unittest -q` and `& '.venv/Scripts/python.exe' -S -B -m unittest -q` each passed all 28 tests. They cover IoU regression, grid geometry, unusable masks, train-only scaling, ties, threshold boundaries, split leakage, manifest failures and the end-to-end comparison.
+- `py -S -B -m field_lens.baseline` and the same command using the project virtual environment printed identical results on Python 3.14.6 and 3.12.15. `py -B starter.py` printed both original PASS lines.
+- A single CPU run of `run()` under Python 3.14.6 took 0.059 seconds with allocation tracing enabled. Peak traced Python allocations were 444,954 bytes. The measurement includes fixture loading and captured output, starts after imports, and excludes interpreter startup and untraced process memory.
+
 ## Planned measurements
 
 | Milestone | Evidence to record |
 | --- | --- |
-| Synthetic baseline | Fixture and split counts, area-only and shape-feature results on the same fixtures, review outcomes and one reproducible failure. |
 | Local photos | Annotated and unannotated image counts, per-lighting IoU and macro F1, coverage, unfamiliar-plant false accepts, errors and local resource measurements. |

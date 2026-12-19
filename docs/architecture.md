@@ -55,7 +55,7 @@ The implementation counts corresponding cells directly after validation. It take
 
 ## Split and evaluation
 
-The silhouette milestone will implement this contract before fitting a model.
+The silhouette runner reads fixed assignments from the manifest, checks split and label consistency by plant, and visits samples in stable ID order. The checked-in synthetic split implements the following contract.
 
 1. Assign a stable `plant_id` to each individual and a unique `sample_id` to each capture. Group near-duplicates, and keep shared capture sessions or nearly identical backgrounds together when feasible.
 2. Choose the held-out lighting condition before fitting or tuning. Assign any plant that appears in that condition entirely to test. For example, when shade is reserved and Plant A has both sun and shade captures, both captures go to test.

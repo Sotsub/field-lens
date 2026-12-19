@@ -20,6 +20,16 @@ Split by plant because photos of the same leaf can share shape, background and c
 
 A centroid is the average feature vector for a reference group. The distance and feature values are simple to inspect. A random forest can model interactions between features but adds a dependency, and tuning needs more validation evidence. A fixed review threshold can help manage false matches, but unfamiliar plants can fall close to a centroid. Track those cases separately, and keep quality failures such as a blank mask on the review path regardless of the distance rule.
 
+## Measure outline geometry on unit squares
+
+The area baseline uses foreground cell count divided by grid cell count. The shape model adds exposed edge count divided by the square root of foreground area and foreground area divided by convex hull area. Doubling the linear size of a drawing doubles its ideal perimeter and quadruples its area, so the perimeter ratio reduces sensitivity to scale. The hull uses the outer corners of filled cells. Sorting those corners and following the outer turns constructs a convex polygon, whose area comes from the shoelace formula. A concave outline leaves empty space inside that polygon and lowers solidity. Grid resolution still affects these measurements. Lobe counting remains experimental.
+
+## Freeze the comparison before evaluating
+
+The fixture manifest stores the split explicitly so both rules see the same plants. Each synthetic training plant contributes one drawing. Standardize each feature by subtracting its training mean and dividing by its training population standard deviation. Omit constant axes. Average the resulting coordinates in each class and use ordinary Euclidean distance to select the closest class. In one dimension, standardization rescales the distance while preserving nearest-class ordering.
+
+Missing, blank and border-touching masks go to review. A tied nearest distance also produces review. For each model, try each distinct usable validation distance and the option to reject everything. Give a correct acceptance one point, an incorrect acceptance minus one and a review zero. Pick the highest total with the smallest cutoff on ties. Accept distances equal to the cutoff, using full precision. This explicit utility makes the coverage trade-off reproducible. With three validation drawings the cutoff remains sensitive to individual samples. The unfamiliar example stays in test throughout.
+
 ## Installed Codex skills for later milestones
 
 These skills are available in the session catalog. The assessment used the project brief and local verification commands.

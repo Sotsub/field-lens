@@ -6,7 +6,7 @@ Start with labelled silhouettes and advance to phone photos when suitable local 
 
 - [x] **0 — Assessment.** Confirm the standalone Git root and local interpreters. Run the starter and record the results, offline design and next acceptance check.
 - [x] **1 — Mask IoU.** Implemented and verified overlap scoring for small binary masks, including explicit missing-mask results, blank masks and invalid input. Documented the plant and lighting split contract before any image processing. [Verification](docs/experiments.md#milestone-1--mask-iou).
-- [ ] **2 — Silhouette baseline.** Create approximately 12 fictional silhouettes, a small manifest and a deterministic plant split. Compare an area-only rule against a scaled shape-feature nearest-centroid rule. Add a review result for unusable masks and tune a distance threshold on validation groups. Record all results as synthetic fixture evidence.
+- [x] **2 — Silhouette baseline.** Compared area and scaled shape centroids on 12 fictional masks with frozen plant groups, held-out shade, mask quality checks and validation-only distance cutoffs. [Observed results](docs/experiments.md#milestone-2--synthetic-silhouettes).
 - [ ] **3 — Local photo pipeline when data is available.** Collect labelled plants across two settings and annotate a subset with reference masks. Resize to a 256-pixel maximum side and preserve aspect ratio. Compare colour thresholding with grayscale contours on the same annotations. Flag clipped and overlapping leaves. Re-evaluate the baselines on photo-derived masks, including the held-out lighting condition and unfamiliar plants.
 - [ ] **4 — Review notebook.** Add a local upload page with a mask overlay, the closest labelled reference and a clear review reason. Store corrections separately, export selected review fields as CSV and test valid and invalid inputs through the interface.
 - [ ] **5 — Evaluation and portfolio release.** Publish a sun-and-shade demo, a mistake gallery sorted by review score, a shape-feature ablation, measured resource use and reproducible instructions. Verify the deliverable in a clean directory without network access or sibling projects.
@@ -18,6 +18,9 @@ Start with labelled silhouettes and advance to phone photos when suitable local 
 - Consider UCI Leaf as a separate descriptor benchmark if it is already available locally and its provenance and usage terms can be verified. Report its results separately from the cassava photo evaluation.
 
 ## Evidence required for photo claims
+
+- [x] Inventory the first local photo batch and flag byte-identical copies. Folder labels are provisional.
+- [x] Trace one pilot leaf per folder and verify the two binary masks against the source grids.
 
 - [ ] Record reference-mask IoU and macro F1 by lighting, including group and image counts and the number of abstentions.
 - [ ] Report unfamiliar plants accepted as cassava with a numerator and denominator. Make blank or otherwise unusable masks trigger review.

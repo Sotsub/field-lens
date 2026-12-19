@@ -4,7 +4,17 @@ FieldLens is an offline computer vision portfolio project. Its goal is to outlin
 
 ## Current status
 
-The mask intersection over union (IoU) milestone is complete. FieldLens can compare aligned binary grids and explain when an overlap score is unavailable. The silhouette classifier is the next milestone.
+The synthetic silhouette baseline is complete. FieldLens compares binary masks, measures leaf outlines, fits two simple classifiers and reports review decisions.
+
+## Run the silhouette experiment
+
+From the project directory in PowerShell, run the following command with an existing Python 3.10+ interpreter.
+
+```powershell
+py -S -B -m field_lens.baseline
+```
+
+The runner reads the [frozen manifest](fixtures/silhouettes/manifest.csv) and 12 hand-drawn 16×16 masks. It prints split counts, validation cutoffs, individual predictions, review reasons and test metrics. Shape features correctly classified all four held-out reference drawings and also accepted the unfamiliar drawing as cassava. These fixtures exercise the pipeline. Real-photo performance requires a separate experiment. [Results and failure analysis](docs/experiments.md#milestone-2--synthetic-silhouettes).
 
 ## Compare two masks
 
@@ -24,14 +34,14 @@ IoU divides the two shared foreground pixels by the four pixels marked in either
 
 ## Verify the milestone
 
-Run the 16 standard-library tests from the project directory in PowerShell. The `-S` flag runs Python without site-package initialization.
+Run the standard-library test suite from the project directory in PowerShell. The `-S` flag runs Python without site-package initialization.
 
 ```powershell
 py -S -B -m unittest discover -s tests -v
 & '.venv/Scripts/python.exe' -S -B -m unittest discover -s tests -v
 ```
 
-Use either command with the corresponding interpreter. Both commands passed locally on Python 3.14.6 and 3.12.15, respectively. [Verification details](docs/experiments.md#milestone-1--mask-iou).
+Use either command with the corresponding interpreter. The suite passed locally on Python 3.14.6 and 3.12.15. [Verification details](docs/experiments.md#milestone-2--synthetic-silhouettes).
 
 ## Run the starter
 
@@ -64,4 +74,4 @@ The first example has two shared foreground positions out of four positions in t
 - [Experiments](docs/experiments.md) for commands, observed results and planned measurements.
 - [Project brief](docs/brief.md) for the original scope.
 
-The first classifier experiments will use fictional silhouettes. Phone-photo accuracy claims require separate testing on held-out plants.
+The next milestone covers segmentation and evaluation on locally available, labelled phone photos.
