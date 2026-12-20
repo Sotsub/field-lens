@@ -1,12 +1,60 @@
 # FieldLens
 
-FieldLens is an offline computer vision portfolio project. Its goal is to outline a leaf in a phone photo, explain whether its shape resembles a cassava reference and ask for review when the evidence is weak. A different plant remains a different or unfamiliar plant. The notebook gives no treatment instructions.
+FieldLens is an offline computer vision notebook for comparing leaf outlines. Select a leaf, inspect the segmentation mask and closest reference, then record your own judgement. The notebook supports exploration and review. It cannot verify species, identify weeds or recommend treatments.
 
-## Current status
+## Launch the notebook
 
-FieldLens compares area and shape classifiers on 22 photos using provisional labels. Before distance-based review, both matched 13 labels. With review enabled, each matched nine. Several masks merged nearby leaves. Unknown plant identities and lighting limit this experiment to image-level agreement. [Results and limitations](docs/experiments.md#exploratory-photo-classification).
+Use Python 3.10+ with Pillow already available. The full notebook and illustrated demo were tested with Python 3.14.6 and Pillow 12.3.0 on Windows. The standard-library silhouette experiment below can run without Pillow. No remote service, GPU or account is used.
+
+```powershell
+py -B -m field_lens.notebook
+```
+
+Open [FieldLens on this computer](http://127.0.0.1:8765/). Allow a few seconds for the illustrations and training examples to load. Press Ctrl+C in the launching terminal to stop. If the port is occupied, add `--port 8767` and open the printed address.
+
+1. In **Analyze**, switch the same simulated specimen between Sun and Shade. Compare Photo, Overlay and Mask. Click inside a leaf to pick a seed or focus the picture, use the arrow keys and press Enter. Reset point restores automatic selection.
+2. In **Evaluation**, inspect the unfamiliar illustrated leaf that the shape model accepts as cassava. The gallery orders five scored examples by centroid distance. Larger distances indicate weaker similarity. The closest actual training example can differ from the closest group average.
+3. Upload a JPEG or PNG up to 6 MiB and 16 megapixels. All real uploads require review. The public demo compares against illustrations. On the original project machine, run `py -B -m field_lens.notebook --photo-references` to compare uploads with local provisional photo references instead. Keep that mode private.
+4. Choose **Record review** to enter a label, lighting and overlap flag. Open **Review log** to export the table. Uploaded photos are processed in memory. Saved observations and a private file fingerprint remain in `data/private/reviews.sqlite3`. CSV export omits fingerprints, paths, filenames and images. Store any exported files outside version control.
+
+## What the experiments show
+
+| Experiment | Observed result | Limitation |
+| --- | --- | --- |
+| [Point selection](docs/experiments.md#point-guided-segmentation) | Mean IoU changed from 0.2989 to 0.4329 on ten development images | One leaf was still missed and two masks touched the frame |
+| [Simulated lighting](docs/experiments.md#illustrated-release-benchmark) | Shape matched four familiar views and accepted the one unfamiliar leaf as cassava | Two fictional reference plants and one unfamiliar plant, no field accuracy estimate |
+
+The [roadmap](ROADMAP.md) distinguishes the runnable portfolio demo from pending field validation. The underlying real photos, traces and individual decisions are private.
+
+### Verify a clean release
+
+```powershell
+py -B -m unittest -q
+py -B -m field_lens.evaluation
+py -B verify_release.py
+```
+
+The verifier creates `build/FieldLens.zip` from an explicit public file list. It extracts into a fresh project-local folder and runs the starter, tests and synthetic evaluation before replacing the ZIP. The package includes no private data, environment, dependencies or model weights. The notebook tests use only a local loopback socket.
+
+## Private photo studies
+
+Run `py -B -m field_lens.point_trial` to replay the ten fixed point selections and refit both models. Outputs are in `data/private/point_trial.csv`.
+
+On ten development photos, the shape classifier matched six provisional labels with automatic masks and nine with traced masks when trained and scored using the same mask type. Switching only the scoring mask from automatic to traced reduced matches to two. These are exploratory image comparisons. The traces await human review, and plant identities and lighting remain unknown. [Results and limitations](docs/experiments.md#paired-mask-comparison).
+
+## Compare traced and automatic masks
+
+On the project machine, run the following command with system Python and the existing Pillow installation.
+
+```powershell
+py -B -m field_lens.mask_comparison
+```
+
+Open `data/private/mask_comparison.png` for the paired decisions before distance rejection. Green overlay pixels indicate overlap, orange shows extra foreground and blue shows missed leaf pixels. The matching CSV includes both mask sources, fold assignments, measured features, nearest classes, cutoffs and review decisions. This run uses the ten existing polygon traces from segmentation development. The separate 22-photo experiment below has no paired traces.
 
 ## Run the exploratory comparison
+
+On the 22 provisional photos, each model matched 13 labels before distance rejection and nine after it. [Earlier results](docs/experiments.md#exploratory-photo-classification).
 
 On the project machine, use system Python with the existing Pillow installation. The photos, local inventory and visual review are private. The [silhouette experiment](#run-the-silhouette-experiment) runs from a clean checkout.
 

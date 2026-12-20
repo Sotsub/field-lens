@@ -6,6 +6,17 @@ from field_lens.segmentation import segment
 
 
 class SegmentationTests(unittest.TestCase):
+    def test_click_selects_only_the_requested_component(self):
+        data = b"".join(bytes((10, 130, 20)) if x in (1, 5) else bytes(3)
+                        for y in range(5) for x in range(7))
+        def grow(point):
+            return segment(data, 7, 5, include_growth=True, point=point)["growth"]
+        self.assertEqual(grow((1, 2))[2], [0, 1, 0, 0, 0, 0, 0])
+        self.assertEqual(sum(map(sum, grow((3, 2)))), 0)
+        for bad in ((-1, 0), (0, 5), (True, 0), (0.1, 1)):
+            with self.assertRaises(ValueError):
+                grow(bad)
+
     def test_growth_needs_a_green_interior(self):
         for size in (1, 2, 5):
             with self.subTest(size=size):

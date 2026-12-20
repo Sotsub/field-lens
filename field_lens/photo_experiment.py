@@ -33,22 +33,30 @@ def assign_folds(rows, reviews, development_ids):
     # The audit rejects repeated IDs, duplicate content and conflicting plant labels.
     audit(rows, [*development_ids, *ids])
     inventory = {row["sample_id"]: row for row in rows}
-    plants = set()
-    for sample in [*development_ids, *ids]:
-        plant = inventory[sample]["plant_id"].strip().casefold()
-        if plant not in ("", "unknown"):
-            if plant in plants:
-                raise ValueError("known repeated plant in image-level comparison")
-            plants.add(plant)
-
-    groups = {label: [] for label in LABELS}
     for review in selected:
         row = inventory[review["sample_id"]]
         label = review["provisional_label"]
         if (row["duplicate_of"] or label not in LABELS or row["label"] != label
                 or review["sha256"] != row["sha256"]):
             raise ValueError("review does not match an original reference photo")
-        groups[label].append((row["sha256"], row["sample_id"]))
+    return image_folds([inventory[key] for key in ids], [inventory[key] for key in development_ids])
+
+
+def image_folds(rows, excluded=()):
+    """Stratify audited, distinct photos by class in stable content-hash order."""
+    plants = set()
+    for row in [*rows, *excluded]:
+        plant = row["plant_id"].strip().casefold()
+        if plant not in ("", "unknown"):
+            if plant in plants:
+                raise ValueError("known repeated plant in image-level comparison")
+            plants.add(plant)
+
+    groups = {label: [] for label in LABELS}
+    for row in rows:
+        if row["label"] not in groups:
+            raise ValueError("expected a reference class")
+        groups[row["label"]].append((row["sha256"], row["sample_id"]))
     folds = {}
     for group in groups.values():
         if len(group) < FOLDS:
@@ -60,7 +68,16 @@ def assign_folds(rows, reviews, development_ids):
 
 def compare(examples):
     """Use identical rotations for both models, with a separate validation fold."""
-    records = []
+    measurements = {e.sample_id: e.measurement for e in examples}
+    return score_masks(examples, {"growth": measurements})["growth"]
+
+
+def score_masks(examples, sources):
+    """Fit once per rotation and model, then score each aligned mask source."""
+    ids = {e.sample_id for e in examples}
+    if len(ids) != len(examples) or any(set(source) != ids for source in sources.values()):
+        raise ValueError("each scoring source needs exactly one measurement per photo")
+    records = {name: [] for name in sources}
     for test in range(FOLDS):
         validation = (test + 1) % FOLDS
         train = [(e.label, e.measurement) for e in examples if e.fold not in (test, validation)]
@@ -71,14 +88,15 @@ def compare(examples):
             for e in examples:
                 if e.fold != test:
                     continue
-                raw = model.predict(e.measurement)
-                result = model.predict(e.measurement, cutoff)
-                records.append(dict(
-                    sample_id=e.sample_id, provisional_label=e.label, fold=test + 1,
-                    validation_fold=validation + 1, method=method, nearest=raw.label,
-                    distance=result.distance, cutoff=cutoff, prediction=result.label,
-                    reason=result.reason or "",
-                ))
+                for name, source in sources.items():
+                    raw = model.predict(source[e.sample_id])
+                    result = model.predict(source[e.sample_id], cutoff)
+                    records[name].append(dict(
+                        sample_id=e.sample_id, provisional_label=e.label, fold=test + 1,
+                        validation_fold=validation + 1, method=method, nearest=raw.label,
+                        distance=result.distance, cutoff=cutoff, prediction=result.label,
+                        reason=result.reason or "",
+                    ))
     return records
 
 
@@ -96,15 +114,23 @@ def metrics(pairs):
     return hits, accepted, fmean(scores)
 
 
-def extract(row, fold):
+def growth_mask(row):
     from PIL import Image
 
     with Image.open(inventory_path(row, "image_path", "data/raw")) as source:
-        grid = pilot_grid(source.size)
+        size = source.size
+        grid = pilot_grid(size)
         photo = source.convert("RGB").resize(grid, Image.Resampling.BILINEAR)
     mask = segment(photo.tobytes(), *grid, include_growth=True)["growth"]
+    return size, photo, mask
+
+
+def extract(row, fold):
+    from PIL import Image
+
+    _, photo, mask = growth_mask(row)
     example = Example(row["sample_id"], row["label"], fold, measure(mask))
-    binary = Image.frombytes("L", grid, bytes(255 * v for line in mask for v in line))
+    binary = Image.frombytes("L", photo.size, bytes(255 * v for line in mask for v in line))
     return example, photo, binary
 
 
@@ -143,6 +169,10 @@ def save_report(records, panels):
             draw.text((x + 300, y + 78 + line * 25), f"{method.title()}    {prediction}",
                       font=font, fill="#955900" if prediction == "review" else color)
     sheet.save(PRIVATE / "exploration.png")
+    write_records(PRIVATE / "exploration_predictions.csv", records)
+
+
+def write_records(path, records):
     stream = NamedTemporaryFile(dir=PRIVATE, mode="w", newline="", encoding="utf-8", delete=False)
     report = Path(stream.name)
     try:
@@ -150,7 +180,7 @@ def save_report(records, panels):
             writer = csv.DictWriter(stream, list(records[0]))
             writer.writeheader()
             writer.writerows(records)
-        report.replace(PRIVATE / "exploration_predictions.csv")
+        report.replace(path)
     finally:
         report.unlink(missing_ok=True)
 

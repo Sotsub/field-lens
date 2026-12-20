@@ -72,10 +72,18 @@ def _central_seed(green, width, height):
     return seed
 
 
-def _grow_leaf(rgb, green, width, height):
+def _grow_leaf(rgb, green, width, height, point=None):
     """Grow a central green seed along low-cost, four-connected RGB paths."""
     mask = [[0] * width for _ in range(height)]
-    seed = _central_seed(green, width, height)
+    if point is None:
+        seed = _central_seed(green, width, height)
+    else:
+        x, y = point
+        if type(x) is not int or type(y) is not int or not (0 <= x < width and 0 <= y < height):
+            raise ValueError("point must be an integer pixel inside the image")
+        seed = y * width + x
+        if not green[seed]:
+            return mask
     if seed is None:
         return mask
 
@@ -101,13 +109,15 @@ def _grow_leaf(rgb, green, width, height):
 
 
 def segment(
-    rgb: bytes, width: int, height: int, *, include_growth: bool = False
+    rgb: bytes, width: int, height: int, *, include_growth: bool = False, point=None
 ) -> dict[str, list[list[int]]]:
     """Predict masks using only packed RGB bytes from one image at pilot resolution."""
     if not (1 <= width <= 256 and 1 <= height <= 256):
         raise ValueError("image dimensions must be between 1 and 256")
     if len(rgb) != width * height * 3:
         raise ValueError("RGB byte count must match the grid dimensions")
+    if point is not None and not include_growth:
+        raise ValueError("point requires region growth")
 
     green = bytearray()
     luma = bytearray()
@@ -130,5 +140,5 @@ def segment(
         "grayscale": _largest_region(gray, width, height),
     }
     if include_growth:
-        masks["growth"] = _grow_leaf(rgb, green, width, height)
+        masks["growth"] = _grow_leaf(rgb, green, width, height, point)
     return masks

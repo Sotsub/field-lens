@@ -202,3 +202,78 @@ The cutoff maximizes validation matches minus disagreements and breaks ties towa
 - `py -S -B -m field_lens.photo_readiness` excluded the original ten and the 22 exploratory images, leaving three uncertain photos and zero complete plant groups.
 - The first new test run failed because the experiment module had yet to be created. After implementation, `py -B -m unittest -q tests.test_photo_experiment` passed eight tests covering split integrity, changed labels and hashes, invalid masks, conflicting reviews and fully deferred folds.
 - `py -B -m unittest -q` passed 61 tests, up from 53. `& '.venv/Scripts/python.exe' -S -B -m unittest -q` passed 60 and skipped the Pillow adapter. `py -B starter.py` passed both checks. No new dependencies were installed.
+
+## Paired mask comparison
+
+**Question.** How do automatic segmentation and a traced outline change classification on the same photographs?
+
+The ten previously traced development images include five provisional examples per class. The earlier 22-photo experiment used a different set. The assistant-created polygon traces still await human review. Each [rotation](architecture.md#paired-mask-comparison) uses six training images, two validation images and two scored images. Both versions of each photo stay in the same group. Growth is the original centre-seeded algorithm. Trace is the existing polygon mask. Mean growth IoU against the traces was 0.2989.
+
+### Observed agreement
+
+Each row covers ten photos. The fitting source also supplies validation masks. Nearest counts precede distance rejection. Final counts include only matches that passed the cutoff. Reviews reduce recall in the final macro F1.
+
+| Fit | Score | Model | Nearest matches | Nearest macro F1 | Final matches | Reviews | Final macro F1 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Growth | Growth | Area | 5 | 0.4949 | 0 | 9 | 0.0000 |
+| Growth | Growth | Shape | 6 | 0.5833 | 1 | 8 | 0.1429 |
+| Growth | Trace | Area | 8 | 0.7917 | 1 | 9 | 0.1667 |
+| Growth | Trace | Shape | 2 | 0.2000 | 0 | 9 | 0.0000 |
+| Trace | Growth | Area | 6 | 0.5833 | 2 | 7 | 0.3095 |
+| Trace | Growth | Shape | 6 | 0.5833 | 1 | 8 | 0.1429 |
+| Trace | Trace | Area | 8 | 0.8000 | 3 | 6 | 0.4167 |
+| Trace | Trace | Shape | 9 | 0.8990 | 6 | 4 | 0.7302 |
+
+### What changed on individual images
+
+Using traces throughout changed four shape disagreements into matches (img010, img015, img018 and img026). Five matches remained. The lobed other-reference leaf in img030 changed from a match to a cassava prediction. For area, three disagreements became matches and two remained disagreements.
+
+On img010, growth covered 22.2% of the frame and the trace covered 4.1%. Solidity fell from 0.907 to 0.529 with the trace, reflecting deeper gaps in the outline. On img018, growth had zero overlap with the target yet area still matched the provisional class. A classification match alone cannot demonstrate that segmentation chose the intended leaf.
+
+Switching only the scored mask made the growth-trained shape model match two labels instead of six. The learned means and scales describe the masks used for fitting. The traced outlines can occupy different parts of that feature space. A future segmentation change should therefore include refitting and recalibrating the classifier. The validation pairs are tiny, and the cutoff sent eight of ten automatic shape cases to review. No cutoff was adjusted after scoring.
+
+These ten images influenced the growth algorithm. Tracing can also introduce selection and drawing biases. The evidence suggests sensitivity to segmentation and mask consistency. It cannot quantify the share of errors caused by segmentation, establish generalisation to new plants or support an accuracy claim by lighting.
+
+### Verification
+
+- `py -B -m unittest -q` passed 61 tests before the change. The new test module initially reported a missing implementation. After adding the runner and shared scoring logic, the full suite passed 67 tests. `& '.venv/Scripts/python.exe' -S -B -m unittest -q` passed 66 with one Pillow-dependent skip. `py -B starter.py` passed both checks.
+- `py -B -m field_lens.mask_comparison` generated `data/private/mask_comparison.csv` and `data/private/mask_comparison.png`. A separate calculation using the recorded features and training-fold scales reproduced all 80 distances, nearest classes, cutoffs and final decisions. All ten IoUs matched the earlier segmentation report.
+- A PowerShell preview using `Select-Object -First 1` ended the output stream early. Running the full command and `py -B -m field_lens.photo_experiment` without truncation succeeded. File hashes were unchanged across the replay for all 38 checked files, including the ten traces, both input CSVs, both new reports and the previous 24 exploratory outputs.
+
+## Point-guided segmentation
+
+The assistant selected one pixel per photo using the existing target descriptions and a grid over the original images. The earlier centre results and traces had been seen. The ten coordinates were fixed in `field_lens/point_trial.py` before running point growth and retained even when a click failed. These are development observations, not a blinded user study.
+
+`py -B -m field_lens.point_trial` compared the unchanged growth budget and colour costs, changing only the seed. Each classifier was refitted on the same rotating six/two/two image splits for each mode. The private CSV contains per-image mask statistics, predictions, validation cutoffs and review reasons.
+
+| Seed | Mean IoU | Zero overlap | Extra pixels | Shape matches before cutoff | Shape reviews after cutoff |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Centre | 0.2989 | 1/10 | 12,744 | 6/10 | 8/10 |
+| Point | 0.4329 | 1/10 | 10,791 | 3/10 | 10/10 |
+
+IoU increased on eight images. The off-centre target in img018 improved from 0 to 0.3979. The click on img015 produced an empty mask. On img010 and img025 growth reached an edge. On img010 the mask contained 4,480 pixels, only 831 overlapping the trace. Selecting the right leaf can still allow growth into its neighbours. The other seven point-guided shape predictions exceeded their validation cutoffs. The area model also matched three labels before the cutoff and deferred nine afterwards. Retain point selection as an inspection tool.
+
+## Illustrated release benchmark
+
+This is a synthetic integration test. The assistant authored procedural leaf illustrations using the original manifest's plant IDs, classes and assignments. They are separate from the original 16×16 drawings. Four sun views fit each model, three other sun views set cutoffs, and five test views cover two familiar plants in both lighting conditions plus one unfamiliar plant in shade. The renderer changes brightness and background while holding each plant's geometry fixed. Reference masks come from the rendered foreground alpha. Only RGB pixels enter segmentation. Each 720×540 illustration is evaluated on a 256×192 grid.
+
+`py -B -m field_lens.evaluation` gave the following observations. Counts and mean IoU in the table cover familiar cases. The unfamiliar challenge is separate.
+
+| Lighting | Features | Plants / views | Mean IoU | Macro F1 | Reviews | Unfamiliar accepted as cassava |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| Sun | Area | 2 / 2 | 0.9466 | 0.000 | 2 | No challenge |
+| Sun | Area and shape | 2 / 2 | 0.9466 | 1.000 | 0 | No challenge |
+| Shade | Area | 2 / 2 | 0.9587 | 0.000 | 2 | 0/1 |
+| Shade | Area and shape | 2 / 2 | 0.9587 | 1.000 | 0 | 1/1 |
+
+Area deferred every test case including the unfamiliar one. The shape model matched all four familiar views and also accepted the valid unfamiliar mask (s12) as cassava. Its IoU was 0.9317 and distance 2.356, inside the 3.138 cutoff. The gallery ranks it first by shape distance. Similar outlines can fool a nearest-centroid classifier even with high mask overlap. The demo does not estimate performance outdoors.
+
+One CPU run on Windows using Python 3.14.6 and Pillow 12.3.0 took 3.435 seconds for all 12 renders, segmentation, fitting and scoring after interpreter startup. A repeat peaked at 2.93 MiB of Python allocations tracked by `tracemalloc`. This excludes browser memory and some native allocations. No total RAM or latency guarantee is implied.
+
+### Notebook and release checks
+
+- An early renderer produced a 240×180 reference for a 256×192 prediction. The alignment check rejected it. The renderer now uses the shared pilot grid for the reference.
+- `py -B -m unittest -q tests.test_notebook` passed six local HTTP integration tests. They cover file limits, invalid input, origin checks, selected points, the unknown challenge, single-use correction tokens and the CSV projection. A separate SQLite close/reopen check recovered the saved correction. Browser inspection confirmed the illustration and an uploaded image with an edge-contact warning.
+- `node --check field_lens/web/app.js` passed. Node is only a development syntax check. The application loads no remote browser dependencies.
+- `py -B verify_release.py` first encountered a Windows permission error creating a file under a restricted temporary directory. The staging directory now inherits project permissions. The verifier extracted 48 allowlisted files, passed both starter examples, ran 74 tests with Pillow and passed 67 with seven skips without site packages. The clean illustrated evaluation reproduced the scores above. The verifier uses a local socket for HTTP tests, with no external service.
+- The user supplied the downloaded photos and folder groupings. The assistant reviewed the images, traced approximate outlines, selected points, implemented the algorithms and ran the measurements. Neither the provisional labels nor the synthetic examples are independent botanical verification.

@@ -4,9 +4,9 @@
 
 FieldLens is a local notebook for one user and one CPU worker. Given one leaf, it should show its mask, offer a shape-based match when the evidence supports it and surface ambiguous inputs for human review. The model measures similarity to reference groups. A distance in the chosen features carries no calibrated probability of species identity.
 
-## Proposed design
+## Design
 
-Use a small Python package, a command-line entry point and a `tests/` directory. Start with a mask module. Add feature extraction, classification and evaluation as the milestones need them. Read local inputs at the entry point and pass plain Python values to the core. A later web page can call the same functions as the CLI, and the evaluator can exercise the same prediction path as both interfaces.
+The Python package exposes command-line experiments and a local HTTP interface. The browser and evaluator use the same segmentation, feature extraction and classification functions. The data adapters decode local inputs and pass grids or plain Python values to the core.
 
 ```text
 Drawn mask ----------------------+
@@ -21,7 +21,19 @@ Manifest -> split by plant and lighting -> fit on training
          -> tune on validation -> evaluate on frozen test groups
 ```
 
-Use `argparse` for a CLI, `csv` and `pathlib` for local files, `math` and `statistics` for the model, `unittest` for regression checks and `logging` for local diagnostics. Report invalid masks and unreadable files by reason code. Keep absolute paths, identifying labels, image metadata and payloads out of logs and exports. Raise a clear error for a malformed manifest or an invalid split. A later upload adapter can accept a bounded request on loopback and pass decoded inputs to the core. Store corrections separately from source annotations and export only an allowlist of review fields.
+The project uses `argparse` for command-line options, `csv` and `pathlib` for local files, `math` and `statistics` for the model and `unittest` for regression checks. The notebook reports mask failures by reason and rejects malformed uploads. Keep absolute paths, identifying labels, image metadata and payloads out of logs and exports. A malformed manifest or invalid split stops an experiment before fitting.
+
+## Local review notebook
+
+The standard-library HTTP server listens only at `127.0.0.1` and processes one request at a time. It serves an explicit set of HTML, CSS and JavaScript files, with no external assets. The handler checks host and origin, requires a custom header for writes, bounds request sizes and suppresses request-path logging. This is a single-user local tool. Keep it off shared networks.
+
+The browser posts the image bytes without its filename. Pillow accepts single-frame JPEG and PNG, checks the pixel budget, accounts for EXIF orientation and strips source metadata from the display copy. The analysis grid remains at most 256 pixels per side. Browser coordinates map into that grid. A selected green pixel replaces the automatic seed and leaves the existing growth costs unchanged. A non-green point produces an empty mask for review. Edge contact also triggers review. Overlap is flagged by the reviewer.
+
+The shape model uses coverage, normalized perimeter and solidity. The nearest reference minimizes Euclidean distance to an actual training measurement after scaling each axis by its training standard deviation. The decision compares distances to class centroids. Both views use one training space. Uploaded inputs always require confirmation because the packaged training set is synthetic and the optional local labels remain provisional.
+
+In private photo mode, four existing exploratory folds supply provisional references and fold five supplies the cutoff. These are development examples. The illustrated benchmark always uses its own frozen plant split. A click on a demo creates an interactive analysis without modifying the benchmark.
+
+SQLite stores the user's review separately from training data. A short-lived random token identifies one of the latest 64 analyses. A successful save consumes the token. The server records its own model decision, anonymous source ID, lighting, selection mode, overlap, distance, reason and correction. A local SHA-256 fingerprint links repeat uploads without retaining their pixels. CSV export uses a fixed list of columns and omits that fingerprint.
 
 ## Data and privacy
 
@@ -58,6 +70,12 @@ The private `exploration_review.csv` pairs each `sample_id` and `sha256` with a 
 Within each provisional class, sort by content hash and deal the images into five groups in rotation. This keeps both classes in each group and makes the split independent of CSV order. For each scored group, the next group in cyclic order sets the review cutoff and the other three fit the model. Each image gets one out-of-fold prediction per model. The same image can contribute to training in another rotation.
 
 Use the fixed growth rule on RGB pixels, then measure the predicted mask once. Each rotation fits its own scaling and class means using training images only. The report shows the nearest class and the decision after applying the validation cutoff. A cutoff of `-inf` means the validation rule chose to send every case to review. No images or labels from this run qualify as independent plant-level test evidence.
+
+### Paired mask comparison
+
+`field_lens.mask_comparison` uses the ten fixed segmentation development IDs. It verifies original file hashes and unique content, checks for repeated known plants and requires a usable binary trace aligned to each photo. The automatic growth rule sees only RGB data. Trace pixels are read separately and resized by nearest neighbour onto the same grid. A blank or clipped prediction stays in the comparison as a review. An unusable trace invalidates the pair and stops the run.
+
+Each of five folds contains one image from each provisional class. For a given rotation, use six photos to fit a centroid model, two for validation and two for scoring. The two versions of a photo always share the same role. Fit and validate using one mask type, then pass each of the two scoring masks through the same fitted model and cutoff. Repeat with the other training source. Both area and shape use these assignments. Ten photos times two fitting sources, two scoring sources and two models gives 80 decisions. Only ten image identities contribute evidence.
 
 ## Processing and modelling
 

@@ -74,3 +74,21 @@ Exclude the ten photos used to choose the region growth limit and any known view
 The existing downloads support a comparison of two feature sets on the same predicted regions. Keep visual judgements in a private table alongside their sources. The reviewer saw the folder assignments, so visual agreement provides weak supervision. Neither the apparent leaf shape nor model output verifies species. Reserve all 22 images used for this comparison as development data in future audits.
 
 Five rotating groups let every image receive a prediction from a model fitted on other photos. The small validation groups make cutoffs sensitive to individual examples. Report nearest-class decisions alongside thresholded ones to show the cost of abstaining. A review can prevent a wrong guess and can also withhold a correct guess. Use the same segmentation method and splits to isolate the contribution of shape.
+
+## Control the mask source during fitting and scoring
+
+Use the existing ten polygon traces for a paired diagnostic. A comparison against the separate 22-photo run would change the subjects and mask source together. The ten photos already influenced growth settings, so this measures behaviour on development examples.
+
+Changing only the scoring outline holds feature scaling, class means and the review threshold fixed. Changing both training and scoring outlines also changes what the classifier learns. Keep both comparisons because a model fitted on merged foliage may interpret a carefully separated leaf as a very different shape. Report decisions before and after distance rejection because each validation fold contains only two photos. Trace selection, outline style and provisional labels can all influence the result.
+
+## Keep point selection explicit
+
+An exact click is easy to reproduce. Silently moving a click to another green region could choose a neighbouring plant. Return a review on a non-green seed and let the user retry. Both modes use the same colour predicate and path budget. Better overlap does not guarantee more accurate classification, so the notebook keeps both options.
+
+## Ship an offline demonstration
+
+Use the existing Python runtime, Pillow, SQLite and browser. A framework or hosted service would add dependencies without improving a single-user, one-worker workflow. SQLite gives transactional review storage and a stable schema. An explicit CSV projection limits accidental disclosure. Corrections require separate review before any future training.
+
+The shareable examples are original procedural illustrations. Lighting changes colour values while geometry stays fixed. This isolates a simple input change and permits known masks without redistributing downloaded photos. Controlled illustrations omit outdoor clutter, camera noise and much biological variation. A public accuracy claim would need independent real captures.
+
+Keep the two centroid baselines. The current environment lacks scikit-learn and the real dataset lacks independent groups. The optional forest, texture and convolutional comparisons remain future work. A lobe counter would be sensitive to merged blades and jagged boundaries on the present thumbnails.

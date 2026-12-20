@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FieldLens · Field notebook</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="container bar">
+  <a class="brand" href="#analysis"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#154937"/><path d="M10 30 Q3 9 30 8 Q33 31 13 29 L26 13 Z" fill="#d6f18d"/></svg>FieldLens</a>
+  <nav aria-label="Notebook">
+    <a href="#analysis">Analyze</a><a href="#evaluation">Evaluation</a><a href="#log">Review log <span id="count">0</span></a>
+  </nav>
+  <span class="local"><i></i> Local only</span>
+</div></header>
+<main class="container">
+<div role="alert" id="error" hidden></div>
+<section id="analysis">
+  <div class="row heading">
+    <div><small>Field notebook</small><h1>Leaf analysis</h1></div>
+    <div class="actions">
+      <select id="demo" aria-label="Choose demo specimen">
+        <option value="c4">Lobed leaf demo</option><option value="o5">Broad leaf demo</option>
+        <option value="u1">Unfamiliar demo</option><option value="upload" hidden>Uploaded photo</option>
+      </select>
+      <input type="file" id="file" accept="image/jpeg,image/png" hidden>
+      <button class="primary" id="upload"><svg viewBox="0 0 24 24"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg>Upload photo</button>
+    </div>
+  </div>
+  <div class="workspace">
+    <div class="card viewer">
+      <div class="row inset">
+        <div class="segments" id="views"><button data-view="photo">Photo</button><button data-view="overlay" aria-pressed="true">Overlay</button><button data-view="mask">Mask</button></div>
+        <div class="segments" id="lights"><button data-light="sun" aria-pressed="true">☀ Sun</button><button data-light="shade">◐ Shade</button></div>
+        <span id="uploadLabel" hidden>Private photo</span>
+      </div>
+      <div class="canvas" id="stage">
+        <canvas width="720" height="540" id="photo" tabindex="0" aria-label="Select a leaf. Use arrow keys to position the point, then press Enter."></canvas>
+        <span id="tag"></span><span id="dims"></span>
+        <span id="loader" role="status">Analyzing…</span>
+      </div>
+      <div class="row inset foot"><span><b>⊕</b> Click a leaf to grow the mask from that point.</span><button id="reset" class="link">Reset point</button></div>
+    </div>
+    <aside class="card result">
+      <div class="row"><small>Shape match</small><span class="pill" id="badge">Demo</span></div>
+      <h2 id="label">Analyzing…</h2>
+      <p id="reason" aria-live="polite"></p>
+      <div class="row distance"><span>Centroid distance</span><strong id="distance"></strong></div>
+      <progress id="meter" value="0" max="1" aria-label="Distance relative to review cutoff"></progress>
+      <p id="cutoff"></p>
+      <div class="ref" id="reference"><img id="thumbnail" alt="Closest training reference"><div><small>Closest reference</small><h3 id="refLabel"></h3><span id="refNote"></span></div></div>
+      <div class="stats">
+        <div>Coverage<strong id="coverage">—</strong></div><div>Solidity<strong id="solidity">—</strong></div><div>Perimeter¹<strong id="perimeter">—</strong></div>
+      </div>
+      <button id="review" class="primary" disabled>Record review <span>→</span></button>
+    </aside>
+  </div>
+  <div class="notes"><span id="disclosure"></span><span>¹ Perimeter divided by the square root of mask area.</span></div>
+</section>
+<section id="evaluation" hidden>
+  <div class="heading"><small>Illustrated benchmark</small><h1>Evaluation</h1></div>
+  <p>Two familiar test plants, each shown in simulated sun and shade. One unfamiliar plant appears in shade only. These scores describe generated examples.</p>
+  <div class="card table"><table><thead><tr><th>Lighting</th><th>Features</th><th>Plants / views</th><th>Mean IoU</th><th>Macro F1</th><th>Reviews</th><th>Unfamiliar → cassava</th></tr></thead><tbody id="scores"></tbody></table></div>
+  <p>IoU measures mask overlap. Macro F1 averages the two familiar class scores, including missed labels when the model defers. The last column counts unfamiliar leaves accepted as cassava.</p>
+  <h2>Review gallery</h2><p>Shape decisions by descending centroid distance. Select a specimen to inspect it. Distance measures similarity, not confidence.</p>
+  <div id="gallery"></div>
+</section>
+<section id="log" hidden>
+  <div class="row heading"><div><small>Local corrections</small><h1>Review log</h1></div>
+    <a href="/reviews.csv" class="primary" download>Export CSV ↓</a></div>
+  <p>Saved on this computer. Corrections stay separate from source labels and never retrain the model automatically.</p>
+  <div class="card table"><table><thead><tr><th>No.</th><th>Source</th><th>Lighting</th><th>Seed</th><th>Decision</th><th>Review label</th><th>Overlap</th></tr></thead><tbody id="reviews"></tbody></table>
+  <p id="empty">No saved reviews yet. Choose Record review after analyzing a leaf.</p></div>
+</section>
+</main>
+<dialog id="dialog">
+  <form id="form">
+    <div class="row"><small>Review log</small><button id="close" type="button" aria-label="Close" class="link">✕</button></div>
+    <h2>Record review</h2>
+    <p>Store a separate observation without saving the uploaded image.</p>
+    <label>Reviewed label<select id="correction" required><option value="">Choose a label</option><option value="cassava">Cassava</option><option value="other_reference">Other reference</option><option value="unfamiliar">Unfamiliar</option><option value="uncertain">Uncertain</option></select></label>
+    <label>Lighting<select id="lighting"><option value="unknown">Unknown</option><option value="sun">Sun</option><option value="shade">Shade</option></select></label>
+    <label><input type="checkbox" id="overlap"> Mask includes overlapping leaves</label>
+    <p role="alert" id="formError"></p>
+    <button class="primary" id="save">Save review</button>
+  </form>
+</dialog>
+</body></html>
