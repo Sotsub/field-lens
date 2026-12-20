@@ -52,3 +52,13 @@ Both rules keep the largest region connected through horizontal or vertical neig
 Freeze both ID lists so a new annotation cannot silently change a historical score. Select one visible blade per photo and exclude the stem and adjacent leaves from the trace. The background and overlap notes describe the scene and stay outside prediction. Record whether the traced target is clipped independently of predicted border contact.
 
 IoU alone hides the difference between missing part of a leaf and selecting too much background. Pixel precision divides the intersection by predicted area. Recall divides it by traced area. Average scores per image to give each leaf equal weight. A blank prediction against a traced leaf gets zero IoU and recall, with precision left undefined. The two fixed cohorts require nonblank references.
+
+## Limit growth across colour changes
+
+The original colour method often joins several leaves into one large region. A second rule starts at the green pixel nearest the image centre whose four direct neighbours are also green. This removes isolated seed candidates. Equal distances favour the first pixel in row order. If the image has no eligible seed, the method returns an empty mask for review.
+
+Treat green pixels as points in a graph with horizontal and vertical links. Each link costs `1 + (jump / 32)²`, where `jump` is the largest absolute red, green or blue channel change between the two pixels. One step across a uniform region costs one unit. A jump of 32 intensity levels costs two units, and a jump of 64 costs five. These are design choices for the development experiment.
+
+Dijkstra's algorithm uses a priority queue to visit the cheapest reachable points first. This lets a path go around a high-contrast spot. Include a pixel if its cheapest path from the seed costs at most half the shorter image dimension. The final limit recovered more leaf pixels than the initial 35% limit on the development set. The four-neighbour grid has at most four links per pixel, giving worst-case time proportional to N log N and extra space proportional to N for N pixels.
+
+The centre assumption fails when another leaf is closer to the centre. A limited growth distance also makes border contact less likely by construction. Evaluate the predicted region against the trace even when it clears every border.

@@ -23,7 +23,7 @@ Start with labelled silhouettes and advance to phone photos when suitable local 
 - [x] Trace one pilot leaf per folder and verify the two binary masks against the source grids.
 - [x] Compare colour and grayscale segmentation on both private traces and inspect border contact and overlay errors. [Pilot results](docs/experiments.md#two-photo-segmentation-pilot).
 - [x] **3.4 — Expanded annotations.** Trace eight more leaves, record scene and quality notes, and rerun the original rules across ten photos. [Comparison](docs/experiments.md#ten-photo-segmentation-comparison).
-- [ ] **3.5 — Improve segmentation.** Test a single-leaf selection method against the frozen ten-photo development baseline. Compare extra foreground, missed leaf pixels and IoU.
+- [x] **3.5 — Improve segmentation.** Evaluated centre-seeded region growth against both original methods on the same ten photos. Compared IoU, extra foreground, missed leaf pixels and border contact. [Results](docs/experiments.md#single-leaf-region-growth).
 - [ ] **3.6 — Photo classification.** Evaluate on independent plant groups once their identities and lighting are known.
 
 - [ ] Record reference-mask IoU and macro F1 by lighting, including group and image counts and the number of abstentions.

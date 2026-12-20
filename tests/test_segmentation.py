@@ -6,6 +6,64 @@ from field_lens.segmentation import segment
 
 
 class SegmentationTests(unittest.TestCase):
+    def test_growth_needs_a_green_interior(self):
+        for size in (1, 2, 5):
+            with self.subTest(size=size):
+                data = bytearray(size * size * 3)
+                for x in range(size):
+                    data[3 * (size * (size // 2) + x) + 1] = 180
+                masks = segment(data, size, size, include_growth=True)
+                self.assertEqual(sum(map(sum, masks["growth"])), 0)
+                self.assertEqual(sum(map(sum, masks["colour"])), size)
+
+    def test_growth_budget_includes_exact_limit_and_uses_shorter_side(self):
+        # Uniform pixels cost one per step. The 4-pixel short side permits two.
+        data = bytes([0, 140, 0]) * 32
+        result = segment(data, 8, 4, include_growth=True)["growth"]
+        self.assertEqual(result, [
+            [0, 0, 1, 1, 1, 0, 0, 0],
+            [0, 1, 1, 1, 1, 1, 0, 0],
+            [0, 0, 1, 1, 1, 0, 0, 0],
+            [0, 0, 0, 1, 0, 0, 0, 0],
+        ])
+
+    def test_growth_can_route_around_a_sharp_colour_change(self):
+        data = bytearray([0, 180, 0] * 81)
+        data[3 * (4 * 9 + 5) + 1] = 40
+        result = segment(data, 9, 9, include_growth=True)["growth"]
+        self.assertEqual(result[4][5], 0)
+        self.assertEqual(result[4][6], 1)
+
+    def test_growth_stays_with_central_leaf_across_a_background_gap(self):
+        green, dark = bytes([0, 150, 0]), bytes(3)
+        data = (green * 3 + dark + green * 3 + dark * 4) * 11
+        masks = segment(data, 11, 11, include_growth=True)
+        self.assertEqual(masks["colour"][5][:3], [1, 1, 1])
+        self.assertEqual(masks["growth"][5], [0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0])
+
+    def test_region_growth_stops_at_a_sharp_change_between_green_leaves(self):
+        width = height = 15
+        photo = bytearray()
+        expected = []
+        for y in range(height):
+            row = []
+            for x in range(width):
+                target = 5 <= x <= 9 and 5 <= y <= 9
+                row.append(int(target))
+                if target:
+                    photo.extend((90, 200, 60))
+                elif x < 5:
+                    photo.extend((10, 60, 10))
+                else:
+                    photo.extend((100, 100, 100))
+            expected.append(row)
+        baselines = segment(photo, width, height)
+        self.assertEqual(set(baselines), {"colour", "grayscale"})
+        comparison = segment(photo, width, height, include_growth=True)
+        self.assertEqual(comparison.pop("growth"), expected)
+        self.assertEqual(comparison, baselines)
+        self.assertGreater(sum(map(sum, baselines["colour"])), 25)
+
     def test_pixel_metrics_distinguish_extra_and_missed_pixels(self):
         result = pixel_metrics([[1, 1, 1, 0]], [[1, 0, 0, 1]])
         self.assertEqual(result["intersection_pixels"], 1)

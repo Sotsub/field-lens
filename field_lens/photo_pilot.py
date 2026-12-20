@@ -98,14 +98,34 @@ def pixel_metrics(mask, reference):
     }
 
 
-def run(expanded=False):
+def print_comparison(records):
+    """Give each photo equal weight and report the denominator for precision."""
+    for method in dict.fromkeys(row["method"] for row in records):
+        rows = [row for row in records if row["method"] == method]
+        precisions = [row["precision"] for row in rows if row["precision"] is not None]
+        precision = f"{fmean(precisions):.4f}" if precisions else "undefined"
+        borders = sum(row["prediction_flag"] == "border_contact" for row in rows)
+        extra = sum(row["predicted_pixels"] - row["intersection_pixels"] for row in rows)
+        missed = sum(row["reference_pixels"] - row["intersection_pixels"] for row in rows)
+        print(
+            f"{method} mean IoU={fmean(row['iou'] for row in rows):.4f} "
+            f"precision={precision} ({len(precisions)}/{len(rows)} defined) "
+            f"recall={fmean(row['recall'] for row in rows):.4f} "
+            f"border={borders}/{len(rows)} extra_pixels={extra} missed_pixels={missed}"
+        )
+
+
+def run(expanded=False, *, growth=False):
     from PIL import Image, ImageDraw, ImageFont
 
     private = ROOT / "data/private"
     with (private / "photo_inventory.csv").open(encoding="utf-8-sig", newline="") as stream:
-        selected = select_samples(csv.DictReader(stream), expanded)
+        selected = select_samples(csv.DictReader(stream), expanded or growth)
 
-    sheet = Image.new("RGB", (1040, 90 + 290 * len(selected)), "#f4f6f5")
+    titles = ["Source", "Traced leaf", "Colour threshold", "Grayscale threshold"]
+    if growth:
+        titles.append("Region growth")
+    sheet = Image.new("RGB", (260 * len(titles), 90 + 290 * len(selected)), "#f4f6f5")
     draw = ImageDraw.Draw(sheet)
     font = ImageFont.load_default(size=16)
     draw.text((12, 10), "FieldLens   /   Leaf segmentation", font=font, fill="#14302a")
@@ -115,10 +135,8 @@ def run(expanded=False):
         x = 465 + 185 * index
         draw.rectangle((x, 14, x + 12, 26), fill=colour)
         draw.text((x + 20, 10), caption, font=font, fill="#14302a")
-    titles = ("Source", "Traced leaf", "Colour threshold", "Grayscale threshold")
     for column, title in enumerate(titles):
         draw.text((12 + 260 * column, 48), title, font=font, fill="#14302a")
-    scores = {"colour": [], "grayscale": []}
     records = []
     for number, row in enumerate(selected):
         sample = row["sample_id"]
@@ -129,18 +147,17 @@ def run(expanded=False):
             size = source.size
             grid = pilot_grid(size)
             photo = source.convert("RGB").resize(grid, Image.Resampling.BILINEAR)
-        masks = segment(photo.tobytes(), *grid)
+        masks = segment(photo.tobytes(), *grid, include_growth=growth)
         with Image.open(inventory_path(row, "mask_path", "data/private")) as trace:
             reference = reference_grid(trace, size, grid)
         reference_count = sum(map(sum, reference))
         top = 80 + number * 290
-        draw.line((10, top - 5, 1030, top - 5), fill="#bcd0c9")
+        draw.line((10, top - 5, sheet.width - 10, top - 5), fill="#bcd0c9")
         traced = error_overlay(photo, reference, reference)
         panels = [(photo, sample), (traced, f"{reference_count} reference pixels")]
         for method, mask in masks.items():
             metrics = pixel_metrics(mask, reference)
             score = metrics["iou"]
-            scores[method].append(score)
             touches_edge = any(mask[0]) or any(mask[-1]) or any(r[0] or r[-1] for r in mask)
             count = metrics["predicted_pixels"]
             flag = "clear_border"
@@ -165,10 +182,10 @@ def run(expanded=False):
             draw.text((left + 12, top + 3), caption, font=font, fill="#14302a")
             position = (left + (260 - display[0]) // 2, top + 29 + (245 - display[1]) // 2)
             sheet.paste(panel.resize(display, Image.Resampling.NEAREST), position)
-    for method, values in scores.items():
-        mean = f"{fmean(values):.4f}" if values else "undefined"
-        print(f"{method} mean IoU={mean} ({len(values)}/{len(selected)} scored)")
+    print_comparison(records)
     stem = "expanded_segmentation" if expanded else "pilot_segmentation"
+    if growth:
+        stem = "growth_segmentation"
     save_report(private, stem, sheet, records)
 
 
@@ -196,9 +213,10 @@ def save_report(private, stem, sheet, records):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--expanded", action="store_true", help="score all ten traced photos")
+    parser.add_argument("--growth", action="store_true", help="compare region growth on all ten photos")
     args = parser.parse_args()
     try:
-        run(args.expanded)
+        run(args.expanded, growth=args.growth)
     except ImportError as error:
         raise SystemExit("Use a local interpreter with Pillow available for photo decoding.") from error
     except (ValueError, OSError, KeyError) as error:

@@ -130,3 +130,24 @@ Colour had higher IoU on eight images. On img010 it selected 19,119 pixels aroun
 - `py -B -m field_lens.photo_pilot` reproduced the original four scores. `py -B -m field_lens.photo_pilot --expanded` wrote the ten-row gallery and 20 per-method results to `data/private/expanded_segmentation.png` and `data/private/expanded_segmentation.csv`. The gallery hash matched on replay.
 - An independent check recomputed all 20 IoU, precision and recall values from pixel coordinate sets and matched the CSV. The four pilot records also matched their expanded counterparts.
 - `py -B -m unittest -q` passed all 41 tests, including cohort selection and pixel metric cases. `& '.venv/Scripts/python.exe' -S -B -m unittest -q` passed 40 and skipped the Pillow adapter check. The initial focused tests failed on the missing selection function before it was implemented.
+
+## Single-leaf region growth
+
+Stage 3.5 tested whether a central green starting pixel and a limit on the cost of crossing colour changes could reduce extra foreground. We reused the ten development photos to choose the growth limit. The annotations are approximate, and lighting and individual plant identity remain unknown. Independent evaluation remains pending.
+
+| Method | Mean IoU | Mean precision | Mean recall | Border contact | Extra pixels | Missed pixels |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Colour | 0.1537 | 15.39% | 99.49% | 9/10 | 84,671 | 67 |
+| Grayscale | 0.0941 | 10.64% | 41.50% | 9/10 | 39,760 | 7,270 |
+| Growth, 35% limit | 0.2310 | 41.95% | 33.48% | 0/10 | 5,775 | 8,105 |
+| Growth, 50% limit | 0.2989 | 37.60% | 60.04% | 0/10 | 12,744 | 4,380 |
+
+The percentage sets maximum path cost as a fraction of the shorter image dimension. Means give each photo equal weight. Pixel counts sum over all ten photos. The first limit truncated large leaves, so we tried 50% and retained it for the higher mean IoU and recall. Both limits used the same seed and colour cost. [Algorithm](decisions.md#limit-growth-across-colour-changes).
+
+The final method produced the highest IoU on six photos. Colour led on three and grayscale on one. Growth selected 84.95% fewer extra pixels than colour but missed 4,380 traced pixels. On img026 it improved IoU from 0.2792 for colour to 0.5973. On img018 it selected 194 pixels with zero overlap because the chosen leaf was off centre. A clear border alone cannot validate a prediction. The five cassava-folder photos averaged 0.1979 IoU with growth and the five other-reference photos averaged 0.3999.
+
+### Verification
+
+- Before implementation, `py -B -m field_lens.photo_pilot --expanded` reproduced the saved CSV byte for byte. The new edge-crossing test first failed because the optional `include_growth` argument was absent.
+- `py -B -m field_lens.photo_pilot --growth` generated the 50% comparison in `data/private/growth_segmentation.csv` and `data/private/growth_segmentation.png`. All 20 baseline rows matched the expanded CSV. A separate pixel-set calculation verified all 30 IoU, precision, recall and border results. Replaying all three modes reproduced all six report files. One local three-method run took 1.89 seconds including report generation with the interpreter already running.
+- `py -B -m unittest -q` passed 46 tests. `& '.venv/Scripts/python.exe' -S -B -m unittest -q` passed 45 and skipped the Pillow adapter. New cases cover missing seeds, exact cost limits, alternate paths, separated leaves, sharp colour changes and preservation of both baselines.
