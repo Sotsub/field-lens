@@ -9,6 +9,14 @@ from .photo_pilot import ADDITIONAL_IDS, ROOT, SAMPLE_IDS, inventory_path
 from .silhouettes import LABELS
 
 
+# The first image-level experiment also consumes these photos as development data.
+EXPLORATION_IDS = (
+    "img001", "img002", "img004", "img005", "img008", "img009", "img011", "img012",
+    "img014", "img017", "img019", "img022", "img023", "img024", "img027", "img028",
+    "img031", "img032", "img033", "img035", "img036", "img037",
+)
+
+
 @dataclass
 class Support:
     rows: int = 0
@@ -101,7 +109,7 @@ def audit(rows, development_ids):
 
 def main():
     with (ROOT / "data/private/photo_inventory.csv").open(encoding="utf-8-sig", newline="") as stream:
-        counts = audit(read_inventory(stream), SAMPLE_IDS + ADDITIONAL_IDS)
+        counts = audit(read_inventory(stream), SAMPLE_IDS + ADDITIONAL_IDS + EXPLORATION_IDS)
     for label, group in counts.items():
         print(f"{label}: {group.rows} rows, {group.unique} distinct, {group.excluded} excluded")
         print(f"  Remaining photos: {group.unique - group.excluded}, verified labels: {group.verified}, "

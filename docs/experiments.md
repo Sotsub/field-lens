@@ -174,3 +174,31 @@ The last three columns count photos among those remaining. No plant assignments 
 - `py -S -B -m unittest -q tests.test_photo_readiness` initially failed to import the missing audit module. After implementation all seven cases passed, including changed files, inconsistent records, development copies and lighting across repeated views.
 - `py -S -B -m field_lens.photo_readiness` and `& '.venv/Scripts/python.exe' -S -B -m field_lens.photo_readiness` agreed with the independent file and inventory count above. A separate enumeration of all 340 sequences of one to four sun, shade, unknown or unverified views agreed with the expected whole-plant counts.
 - `py -B -m unittest -q` passed 53 tests. `& '.venv/Scripts/python.exe' -S -B -m unittest -q` passed 52 and skipped one Pillow-dependent adapter test. `py -B starter.py` still reported both checks passing.
+
+## Exploratory photo classification
+
+**Question.** On the same predicted masks, does adding perimeter and solidity improve agreement with provisional visual labels?
+
+The assistant visually reviewed the 38 files with folder context and recorded notes in the private review CSV before fitting. Three were exact copies and ten had already influenced segmentation. Three more (img013, img021 and img029) showed distant or mixed foliage that made the target uncertain. The remaining 11 images per folder retained their provisional labels. No plant ID, lighting record or verified species was inferred.
+
+The experiment used the fixed centre-seeded growth rule and [five rotating image splits](architecture.md#exploratory-image-splits). One group had six photos, the others four each. The table pools one scored decision per photo per model. A match means agreement with a provisional label. Coverage is the fraction receiving a class decision.
+
+| Model | Distance cutoff | Matches | Disagreements | Reviews | Coverage | Macro F1 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Area | Off | 13 | 9 | 0 | 22/22 | 0.5901 |
+| Area and shape | Off | 13 | 9 | 0 | 22/22 | 0.5832 |
+| Area | Validation | 9 | 4 | 9 | 13/22 | 0.5132 |
+| Area and shape | Validation | 9 | 6 | 7 | 15/22 | 0.4727 |
+
+For each class, F1 is twice its matches divided by the sum of actual and predicted counts for that class. A review still counts toward actual support. Macro F1 averages the two class scores equally. After review, area matched 4/11 cassava and 5/11 other references. Shape matched 3/11 and 6/11 respectively. The different distribution explains why the same total matches can give different F1 scores.
+
+**Failure analysis.** On img001 the growth mask joined foliage and both models assigned other_reference. On img022 both assigned cassava to dense ground cover. On img014 area agreed with the folder while shape disagreed. Several masks represent clumps or fragments, so the measured perimeter may describe the segmentation boundary more than the leaf. There are no independent traces for these 22 masks.
+
+The cutoff maximizes validation matches minus disagreements and breaks ties toward more review. In fold 3, neither model improved over accepting nothing on its validation set. Both deferred all four scored photos. Compared with the nearest-class rule, area prevented five disagreements and withheld four matches. Shape prevented three disagreements and withheld four matches. This small experiment gives no evidence of a gain from adding shape. Changes in framing, repeated plants and visual selection could affect the scores. Lighting-specific F1 and the unfamiliar false-acceptance rate remain unavailable.
+
+### Reproduction and checks
+
+- `py -B -m field_lens.photo_experiment` wrote 22 binary masks, a comparison gallery and 44 prediction rows under `data/private/`. An independent calculation using the saved masks and distances scaled in the original feature units reproduced all 44 decisions, cutoffs and the four pooled scores. A repeat run matched all 24 generated files byte for byte and preserved both input CSVs.
+- `py -S -B -m field_lens.photo_readiness` excluded the original ten and the 22 exploratory images, leaving three uncertain photos and zero complete plant groups.
+- The first new test run failed because the experiment module had yet to be created. After implementation, `py -B -m unittest -q tests.test_photo_experiment` passed eight tests covering split integrity, changed labels and hashes, invalid masks, conflicting reviews and fully deferred folds.
+- `py -B -m unittest -q` passed 61 tests, up from 53. `& '.venv/Scripts/python.exe' -S -B -m unittest -q` passed 60 and skipped the Pillow adapter. `py -B starter.py` passed both checks. No new dependencies were installed.

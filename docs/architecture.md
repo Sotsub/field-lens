@@ -49,7 +49,15 @@ Here is an illustrative collection plan for **one** reference class. Repeat it w
 
 The six plants and eight photos in this example can exercise the split if the masks are usable. The sun view of each test plant enables comparison under both lighting conditions. Collect additional unfamiliar plants separately. Aim for 30 distinct plants per reference group across two settings for the broader study. Trace a subset in each lighting condition for IoU.
 
-Run `py -S -B -m field_lens.photo_readiness` after changes. It reads the inventory and checks each file in 64 KiB chunks. It excludes the ten development photos by content and any known views of those plants. The remaining field counts are independent. A plant contributes to the complete counts only when every recorded view has a verified label and known lighting. A plant with any shade view is reserved for test. Check for related views, unknown development identities, shared sessions and poor masks manually before freezing a split.
+Run `py -S -B -m field_lens.photo_readiness` after changes. It reads the inventory and checks each file in 64 KiB chunks. It excludes the ten segmentation and 22 exploratory development photos by content and any known views of those plants. The remaining field counts are independent. A plant contributes to the complete counts only when every recorded view has a verified label and known lighting. A plant with any shade view is reserved for test. Check for related views, unknown development identities, shared sessions and poor masks manually before freezing a split.
+
+### Exploratory image splits
+
+The private `exploration_review.csv` pairs each `sample_id` and `sha256` with a `provisional_label`, `disposition` and `visual_note`. The four dispositions are `explore`, `development`, `duplicate` and `uncertain`. The runner checks the selected IDs, hashes and labels against the inventory. It rejects duplicate content, repeated known plants and overlap with the segmentation set. Unknown identities can still hide repeated plants.
+
+Within each provisional class, sort by content hash and deal the images into five groups in rotation. This keeps both classes in each group and makes the split independent of CSV order. For each scored group, the next group in cyclic order sets the review cutoff and the other three fit the model. Each image gets one out-of-fold prediction per model. The same image can contribute to training in another rotation.
+
+Use the fixed growth rule on RGB pixels, then measure the predicted mask once. Each rotation fits its own scaling and class means using training images only. The report shows the nearest class and the decision after applying the validation cutoff. A cutoff of `-inf` means the validation rule chose to send every case to review. No images or labels from this run qualify as independent plant-level test evidence.
 
 ## Processing and modelling
 

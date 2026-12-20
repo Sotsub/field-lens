@@ -4,7 +4,17 @@ FieldLens is an offline computer vision portfolio project. Its goal is to outlin
 
 ## Current status
 
-FieldLens compares three segmentation methods on ten traced development photos. Starting near the centre and growing across similar green pixels raised mean intersection over union (IoU) from 0.1537 for colour thresholding to 0.2989. The new method missed one off-centre target entirely. Photo classification on held-out plants remains pending. [Results and limitations](docs/experiments.md#single-leaf-region-growth).
+FieldLens compares area and shape classifiers on 22 photos using provisional labels. Before distance-based review, both matched 13 labels. With review enabled, each matched nine. Several masks merged nearby leaves. Unknown plant identities and lighting limit this experiment to image-level agreement. [Results and limitations](docs/experiments.md#exploratory-photo-classification).
+
+## Run the exploratory comparison
+
+On the project machine, use system Python with the existing Pillow installation. The photos, local inventory and visual review are private. The [silhouette experiment](#run-the-silhouette-experiment) runs from a clean checkout.
+
+```powershell
+py -B -m field_lens.photo_experiment
+```
+
+Open `data/private/exploration.png` to compare the source photos, predicted masks and decisions. The same directory contains `exploration_review.csv` with the original visual notes, `exploration_masks/` with predicted masks and `exploration_predictions.csv` with each fold, nearest class, distance, cutoff, decision and review reason. The runner leaves source labels and reference masks unchanged. [How the five groups work](docs/architecture.md#exploratory-image-splits).
 
 ## Check the photo collection
 
@@ -14,7 +24,7 @@ With the local inventory and raw files in place, run the read-only audit in Powe
 py -S -B -m field_lens.photo_readiness
 ```
 
-The audit checks file contents and counts distinct photos, development exclusions and complete plant records per class. The first batch has 25 distinct photos outside development. None has a verified class, individual plant ID or lighting record. [Audit results](docs/experiments.md#photo-classification-readiness) and [how to record new photos](docs/architecture.md#recording-photos-for-classification).
+The audit checks file contents and counts distinct photos, development exclusions and complete plant records per class. The [original audit](docs/experiments.md#photo-classification-readiness) found 25 distinct photos outside segmentation development. The classifier comparison used 22 of them. The remaining three have uncertain labels. [How to record new photos](docs/architecture.md#recording-photos-for-classification).
 
 ## Reproduce the private photo pilot
 

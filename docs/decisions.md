@@ -68,3 +68,9 @@ The centre assumption fails when another leaf is closer to the centre. A limited
 A file hash identifies exact copies even when filenames differ. Crops and other views of the same plant can have different hashes. A classifier evaluated on a second view of a training plant could exploit its particular shape or background and give an optimistic score. We therefore count distinct content first and group the remaining captures by documented plant identity. A folder assignment stays provisional until a separate verification record exists.
 
 Exclude the ten photos used to choose the region growth limit and any known views of those plants. Never infer that a new filename proves independence. Conflicting records for identical content or different labels for one plant stop the audit. An incomplete view prevents the plant from being counted as fully documented, since an unknown lighting condition could be shade. The counts describe available evidence only. The audit neither assigns splits nor changes the inventory.
+
+## Separate exploratory agreement from plant identification
+
+The existing downloads support a comparison of two feature sets on the same predicted regions. Keep visual judgements in a private table alongside their sources. The reviewer saw the folder assignments, so visual agreement provides weak supervision. Neither the apparent leaf shape nor model output verifies species. Reserve all 22 images used for this comparison as development data in future audits.
+
+Five rotating groups let every image receive a prediction from a model fitted on other photos. The small validation groups make cutoffs sensitive to individual examples. Report nearest-class decisions alongside thresholded ones to show the cost of abstaining. A review can prevent a wrong guess and can also withhold a correct guess. Use the same segmentation method and splits to isolate the contribution of shape.
