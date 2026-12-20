@@ -151,3 +151,26 @@ The final method produced the highest IoU on six photos. Colour led on three and
 - Before implementation, `py -B -m field_lens.photo_pilot --expanded` reproduced the saved CSV byte for byte. The new edge-crossing test first failed because the optional `include_growth` argument was absent.
 - `py -B -m field_lens.photo_pilot --growth` generated the 50% comparison in `data/private/growth_segmentation.csv` and `data/private/growth_segmentation.png`. All 20 baseline rows matched the expanded CSV. A separate pixel-set calculation verified all 30 IoU, precision, recall and border results. Replaying all three modes reproduced all six report files. One local three-method run took 1.89 seconds including report generation with the interpreter already running.
 - `py -B -m unittest -q` passed 46 tests. `& '.venv/Scripts/python.exe' -S -B -m unittest -q` passed 45 and skipped the Pillow adapter. New cases cover missing seeds, exact cost limits, alternate paths, separated leaves, sharp colour changes and preservation of both baselines.
+
+## Photo classification readiness
+
+**Question.** Can we separate training, validation and test plants with shade reserved for test?
+
+**Observed support.** The initial private inventory has 38 rows. All labels came from user folders. All 38 local photos decoded and matched the recorded SHA-256 digests. Three cassava files repeat other files byte for byte. Ten distinct photos influenced segmentation development. The remaining photos are candidates for investigation only. We cannot establish whether they depict new plants.
+
+| Folder or group | Files | Distinct photos | Development | Remaining | Verified labels | Known plant IDs | Known lighting |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cassava | 20 | 17 | 5 | 12 | 0 | 0 | 0 |
+| Other reference | 18 | 18 | 5 | 13 | 0 | 0 | 0 |
+| Unfamiliar | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+The last three columns count photos among those remaining. No plant assignments were frozen and no classifier was fitted. Photo macro F1 by lighting is unavailable. The unfamiliar false-acceptance rate is undefined because its denominator is zero.
+
+**Collection target.** For a small pilot, seek two sun-only plants per reference class for training and validation, plus one separate plant per class photographed in shade and sun for testing. Add unfamiliar plants for the separate challenge. This exercises the workflow with very few plants and cannot support broad accuracy claims. [Collection example and longer-term target](architecture.md#recording-photos-for-classification).
+
+### Verification
+
+- Before the audit, `py -B -m unittest -q` passed 46 tests. `py -B -m field_lens.photo_pilot --growth` reproduced the existing CSV byte for byte. Mean development IoU remained 0.1537 for colour, 0.0941 for grayscale and 0.2989 for growth.
+- `py -S -B -m unittest -q tests.test_photo_readiness` initially failed to import the missing audit module. After implementation all seven cases passed, including changed files, inconsistent records, development copies and lighting across repeated views.
+- `py -S -B -m field_lens.photo_readiness` and `& '.venv/Scripts/python.exe' -S -B -m field_lens.photo_readiness` agreed with the independent file and inventory count above. A separate enumeration of all 340 sequences of one to four sun, shade, unknown or unverified views agreed with the expected whole-plant counts.
+- `py -B -m unittest -q` passed 53 tests. `& '.venv/Scripts/python.exe' -S -B -m unittest -q` passed 52 and skipped one Pillow-dependent adapter test. `py -B starter.py` still reported both checks passing.

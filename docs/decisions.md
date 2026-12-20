@@ -62,3 +62,9 @@ Treat green pixels as points in a graph with horizontal and vertical links. Each
 Dijkstra's algorithm uses a priority queue to visit the cheapest reachable points first. This lets a path go around a high-contrast spot. Include a pixel if its cheapest path from the seed costs at most half the shorter image dimension. The final limit recovered more leaf pixels than the initial 35% limit on the development set. The four-neighbour grid has at most four links per pixel, giving worst-case time proportional to N log N and extra space proportional to N for N pixels.
 
 The centre assumption fails when another leaf is closer to the centre. A limited growth distance also makes border contact less likely by construction. Evaluate the predicted region against the trace even when it clears every border.
+
+## Count plants before fitting photo classifiers
+
+A file hash identifies exact copies even when filenames differ. Crops and other views of the same plant can have different hashes. A classifier evaluated on a second view of a training plant could exploit its particular shape or background and give an optimistic score. We therefore count distinct content first and group the remaining captures by documented plant identity. A folder assignment stays provisional until a separate verification record exists.
+
+Exclude the ten photos used to choose the region growth limit and any known views of those plants. Never infer that a new filename proves independence. Conflicting records for identical content or different labels for one plant stop the audit. An incomplete view prevents the plant from being counted as fully documented, since an unknown lighting condition could be shade. The counts describe available evidence only. The audit neither assigns splits nor changes the inventory.

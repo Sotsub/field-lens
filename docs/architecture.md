@@ -30,6 +30,27 @@ Use `argparse` for a CLI, `csv` and `pathlib` for local files, `math` and `stati
 - **Manifest.** Use a local CSV with `sample_id`, `plant_id`, `capture_session_id`, `label`, `lighting`, `setting`, `image_path` and `mask_path`. Paths are relative to a defined local data root. An empty mask path signals a missing annotation. An existing all-zero mask records an empty annotation. Validate IDs, allowed labels, path containment and matching dimensions. Record the provenance of reference masks.
 - **Privacy.** Keep source photos in `data/raw/` and local manifests, identifying metadata, predictions and corrections in `data/private/`. Remove location and other identifying metadata from photo copies before processing or sharing. Check public exports for identifying filenames and visible details. Use synthetic or explicitly shareable, metadata-stripped assets in demos.
 
+### Recording photos for classification
+
+Keep the originals under `data/raw/` and the inventory at `data/private/photo_inventory.csv`. Preserve the existing columns and sample IDs. Give each new view a unique `sample_id`, a project-relative `image_path` and the lowercase SHA-256 of the file. For example, to get the digest for a local file in PowerShell, use `(Get-FileHash -Algorithm SHA256 'data/raw/example.jpg').Hash.ToLowerInvariant()`.
+
+- Keep `label_source` as the provenance of the label. Add an optional `label_verified` column and enter `yes` only after checking the class against a reliable source record or a knowledgeable grower. Keep the supporting notes private. A folder name or model prediction alone is insufficient. Missing verification defaults to unverified.
+- Use the same non-identifying `plant_id` for every view of one physical plant, including different leaves and dates. Use globally distinct IDs across classes. Use `unknown` if you cannot establish identity. Never assign one ID per download by default.
+- Record `sun` or `shade` in `lighting` at capture or from a documented source. Leave uncertain values blank or `unknown`. Record `capture_session_id` and `setting` for the later split review. Keep the location general and omit GPS coordinates.
+- Label known reference groups `cassava` and `other_reference`. Use `unfamiliar` for independently identified plants from types deliberately excluded from the references. Keep these examples out of fitting and tuning. An unverified download does not automatically qualify.
+
+Here is an illustrative collection plan for **one** reference class. Repeat it with different IDs for the other class. Each row represents one physical plant.
+
+| Plant | Views to collect | Planned use |
+| --- | --- | --- |
+| A | One sun view | Fit the reference |
+| B | One sun view | Tune the review threshold |
+| C | One shade view and one sun view | Test both views together |
+
+The six plants and eight photos in this example can exercise the split if the masks are usable. The sun view of each test plant enables comparison under both lighting conditions. Collect additional unfamiliar plants separately. Aim for 30 distinct plants per reference group across two settings for the broader study. Trace a subset in each lighting condition for IoU.
+
+Run `py -S -B -m field_lens.photo_readiness` after changes. It reads the inventory and checks each file in 64 KiB chunks. It excludes the ten development photos by content and any known views of those plants. The remaining field counts are independent. A plant contributes to the complete counts only when every recorded view has a verified label and known lighting. A plant with any shade view is reserved for test. Check for related views, unknown development identities, shared sessions and poor masks manually before freezing a split.
+
 ## Processing and modelling
 
 1. **Validate masks.** Require a non-empty rectangular grid with binary values and matching geometry for comparisons. Keep missing and all-background states distinct. A blank or missing input to the classifier triggers review before feature extraction.

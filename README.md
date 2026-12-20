@@ -6,6 +6,16 @@ FieldLens is an offline computer vision portfolio project. Its goal is to outlin
 
 FieldLens compares three segmentation methods on ten traced development photos. Starting near the centre and growing across similar green pixels raised mean intersection over union (IoU) from 0.1537 for colour thresholding to 0.2989. The new method missed one off-centre target entirely. Photo classification on held-out plants remains pending. [Results and limitations](docs/experiments.md#single-leaf-region-growth).
 
+## Check the photo collection
+
+With the local inventory and raw files in place, run the read-only audit in PowerShell. It uses only the Python standard library.
+
+```powershell
+py -S -B -m field_lens.photo_readiness
+```
+
+The audit checks file contents and counts distinct photos, development exclusions and complete plant records per class. The first batch has 25 distinct photos outside development. None has a verified class, individual plant ID or lighting record. [Audit results](docs/experiments.md#photo-classification-readiness) and [how to record new photos](docs/architecture.md#recording-photos-for-classification).
+
 ## Reproduce the private photo pilot
 
 On the project machine, use system Python with the existing Pillow installation. These commands read the ignored local inventory, photos and traced PNGs. Run the first command for the three-method comparison. The other two reproduce the original two-photo and ten-photo baselines.
@@ -86,4 +96,4 @@ The first example has two shared foreground positions out of four positions in t
 - [Experiments](docs/experiments.md) for commands, observed results and planned measurements.
 - [Project brief](docs/brief.md) for the original scope.
 
-The next step requires verified plant identities and lighting records for a separate photo classification evaluation.
+The next step is to collect independent plants with verified labels and documented lighting, then freeze the plant assignments before training.
