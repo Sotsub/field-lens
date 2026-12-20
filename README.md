@@ -4,7 +4,18 @@ FieldLens is an offline computer vision portfolio project. Its goal is to outlin
 
 ## Current status
 
-The synthetic silhouette baseline is complete. FieldLens compares binary masks, measures leaf outlines, fits two simple classifiers and reports review decisions.
+The synthetic silhouette baseline is complete. FieldLens now compares colour and grayscale segmentation on ten traced photos. Colour captured most target pixels but also selected much of the surrounding scene. Photo classification on held-out plants remains pending.
+
+## Reproduce the private photo pilot
+
+On the project machine, use system Python with the existing Pillow installation. These commands read the ignored local inventory, photos and traced PNGs. The first reproduces the original two photos. The second includes eight additional photos.
+
+```powershell
+py -B -m field_lens.photo_pilot
+py -B -m field_lens.photo_pilot --expanded
+```
+
+Open `data/private/expanded_segmentation.png` to compare each photo, traced leaf and prediction. Green shows agreement, orange shows extra foreground and blue shows missed leaf pixels. The matching CSV records per-image IoU, pixel precision, recall and border contact. The original pair uses the `pilot_segmentation` filename stem. The synthetic experiment below works independently of these private inputs. [Ten-photo results](docs/experiments.md#ten-photo-segmentation-comparison).
 
 ## Run the silhouette experiment
 
@@ -74,4 +85,4 @@ The first example has two shared foreground positions out of four positions in t
 - [Experiments](docs/experiments.md) for commands, observed results and planned measurements.
 - [Project brief](docs/brief.md) for the original scope.
 
-The next milestone covers segmentation and evaluation on locally available, labelled phone photos.
+The next experiment will test how to isolate a single leaf when surrounding foliage merges with the target.

@@ -71,7 +71,9 @@ The silhouette runner reads fixed assignments from the manifest, checks split an
 
 ## Stack, resources and limitations
 
-The core uses the Python standard library. Develop with the existing Python 3.12 virtual environment and replay the starter on installed Python 3.14. OpenCV is a candidate for JPEG and PNG decoding and contour extraction if it is already available locally when the photo milestone starts. Pillow is an alternative for decoding and resizing, with segmentation still to implement. scikit-learn is optional for a random forest. Use the CLI first and add a plain local web page once the prediction pipeline is ready for manual review.
+The photo runner uses fixed IDs for the original and expanded development sets. It checks the selected inventory rows for duplicate content and verifies each photo against its inventory hash. Both methods receive only RGB pixels and dimensions. The evaluator reads the traced mask after prediction, checks alignment and binary values, then records pixel counts, IoU, precision, recall and predicted border contact. The gallery and CSV stay in the ignored private directory.
+
+The core uses the Python standard library. The photo pilot uses Pillow in the existing system interpreter for decoding, resizing and rendering an overlay. The Python 3.12 virtual environment can still run both segmentation algorithms on RGB bytes. The photo adapter caps the long side at 256 pixels, preserves aspect ratio and leaves smaller images at native resolution. It passes only pixel values to prediction and uses nearest-neighbour sampling for binary references. scikit-learn remains optional for a future random forest.
 
 The machine has 8 GiB of installed RAM and exposes four logical processors. Design for Windows 10 compatibility and one CPU worker. Process one small image at a time and keep compact features and metadata in memory. A 256×256 RGB image takes 192 KiB of packed pixel data, and a one-byte-per-pixel mask adds 64 KiB. Python objects, image decoding and intermediate buffers have additional costs. Pipeline runtime and memory use are pending measurement. This phase requires no additional spending or downloads.
 

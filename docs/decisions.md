@@ -40,3 +40,15 @@ These skills are available in the session catalog. The assessment used the proje
 | `ecc:python-testing` | Structure deterministic `unittest` fixtures and cover failure paths in the first mask milestone. |
 | `ecc:mle-workflow` | Keep manifests, splits, training settings and model comparisons reproducible once the first baseline exists. |
 | `ecc:benchmark-methodology` | Compare candidate methods on a frozen split and record measured errors and resource use. |
+
+## Single-leaf segmentation baselines
+
+For the colour rule, a pixel passes when twice its green channel minus its red and blue channels exceeds 20 on the 8-bit RGB scale. This fixed threshold tests a simple greenness signal. The grayscale rule converts each pixel to luminance and uses Otsu's threshold, which separates two brightness groups by maximizing their between-group variance. The majority group on the image border supplies a background estimate. A flat grayscale image yields an empty prediction.
+
+Both rules keep the largest region connected through horizontal or vertical neighbours. The boundary of the selected region defines the outline and interior holes are preserved. Equal-size regions use raster scan order. This shared step makes the methods comparable and exposes an important assumption: the selected leaf must form the largest candidate region. Only the scorer sees the manual reference. Border contact is a review flag because it can indicate a clipped leaf or a merged background region.
+
+## Keep the two-photo and ten-photo comparisons reproducible
+
+Freeze both ID lists so a new annotation cannot silently change a historical score. Select one visible blade per photo and exclude the stem and adjacent leaves from the trace. The background and overlap notes describe the scene and stay outside prediction. Record whether the traced target is clipped independently of predicted border contact.
+
+IoU alone hides the difference between missing part of a leaf and selecting too much background. Pixel precision divides the intersection by predicted area. Recall divides it by traced area. Average scores per image to give each leaf equal weight. A blank prediction against a traced leaf gets zero IoU and recall, with precision left undefined. The two fixed cohorts require nonblank references.

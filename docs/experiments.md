@@ -81,6 +81,52 @@ The area rule assigned both views of cassava plant `c4` to the other-reference g
 
 ## Planned measurements
 
+See the completed pilot below for the first two annotated photos.
+
 | Milestone | Evidence to record |
 | --- | --- |
 | Local photos | Annotated and unannotated image counts, per-lighting IoU and macro F1, coverage, unfamiliar-plant false accepts, errors and local resource measurements. |
+
+## Two-photo segmentation pilot
+
+At the start of the pilot, two of 35 distinct downloaded photos had one visible leaf traced each. Both pilot lighting labels and plant IDs are unknown. Reference paths, originals and overlays are private. These are exploratory measurements on two selected thumbnails with approximate manual outlines.
+
+| Photo | Evaluation grid | Traced pixels | Colour pixels | Colour IoU | Grayscale pixels | Grayscale IoU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| img015, cassava folder | 120×160 | 1,391 | 15,859 | 0.0873 | 4,249 | 0.3059 |
+| img034, other-reference folder | 120×90 | 2,066 | 5,684 | 0.3635 | 4,787 | 0.2444 |
+
+Mean per-image IoU in the unknown-lighting group was **0.2254** for colour and **0.2751** for grayscale, with two scored pairs per method. All four predictions touched the frame edge. Both traced leaves clear the frame. On img015 the colour component merged the pale cassava leaf with surrounding green foliage. Grayscale isolated more of its outline but still included neighbouring leaves. On img034 the colour mask covered most of the target plus the second leaf and parts of the background. Grayscale missed the lighter upper portion of the target and selected shaded background. The private overlay shows agreement in green, extra foreground in orange and missed foreground in blue.
+
+### Observed checks
+
+- Before implementation, `py -S -B -m unittest -q` passed all 28 existing tests. The first neutral-image test initially failed because the segmentation module did not yet exist.
+- `py -B -m unittest -q` passed all 35 tests. The Python 3.12 virtual environment with site packages disabled passed 34 and skipped the Pillow adapter test. The suite covers empty predictions, dark and light backgrounds, diagonal components, tie handling, thresholds, input geometry and binary reference alignment.
+- `py -B -m field_lens.photo_pilot` reproduced the four scores using the installed Pillow 12.3.0 and one CPU worker. Git ignore rules cover the generated overlay. No packages or photos were downloaded.
+
+## Ten-photo segmentation comparison
+
+Stage 3.4 added four traces from each folder before running the existing methods. The ten development photos include the original pair and leave 25 distinct photos without a trace. Each photo is 120 pixels wide. The assistant traced visible blades as polygons at enlarged scale and checked the rasterized outlines against the sources. A disconnected lobe in img018 required a revised outline. All ten final references match their original dimensions, have one four-connected foreground component and clear the frame. Thin lobe edges remain approximate and independent human review is pending.
+
+The inventory records five busy backgrounds, four mixed and one simple. Seven targets visibly overlap other foliage, two are uncertain and one is separate. These are visual judgements. Folder labels are provisional, and lighting and plant identity remain unknown for all ten. The results measure outline agreement on selected photos. They cannot establish performance by lighting or on independent plants.
+
+| Development subset | Photos | Colour mean IoU | Grayscale mean IoU |
+| --- | ---: | ---: | ---: |
+| Original pair | 2 | 0.2254 | 0.2751 |
+| Eight additions | 8 | 0.1358 | 0.0488 |
+| All cassava-folder photos | 5 | 0.0745 | 0.0929 |
+| All other-reference photos | 5 | 0.2330 | 0.0952 |
+| Full set | 10 | 0.1537 | 0.0941 |
+
+| Method | Mean pixel precision | Mean pixel recall | Predictions touching the frame |
+| --- | ---: | ---: | ---: |
+| Colour | 15.39% | 99.49% | 9/10 |
+| Grayscale | 10.64% | 41.50% | 9/10 |
+
+Colour had higher IoU on eight images. On img010 it selected 19,119 pixels around an 831-pixel reference. Grayscale missed the entire target in img038. Even a clear border can hide a poor result, as grayscale scored 0.0079 on img020. The next experiment should test how to separate the selected leaf from a large connected patch of vegetation.
+
+### Reproduction and checks
+
+- `py -B -m field_lens.photo_pilot` reproduced the original four scores. `py -B -m field_lens.photo_pilot --expanded` wrote the ten-row gallery and 20 per-method results to `data/private/expanded_segmentation.png` and `data/private/expanded_segmentation.csv`. The gallery hash matched on replay.
+- An independent check recomputed all 20 IoU, precision and recall values from pixel coordinate sets and matched the CSV. The four pilot records also matched their expanded counterparts.
+- `py -B -m unittest -q` passed all 41 tests, including cohort selection and pixel metric cases. `& '.venv/Scripts/python.exe' -S -B -m unittest -q` passed 40 and skipped the Pillow adapter check. The initial focused tests failed on the missing selection function before it was implemented.
